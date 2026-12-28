@@ -1,1 +1,1637 @@
 
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>03:17 — Son Vardiya</title>
+<link rel="icon" href="data:,">
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;color:#d8d4c8;font-family:"Courier New",monospace;overscroll-behavior:none;touch-action:none}
+canvas#game{position:fixed;left:0;top:0;width:100%;height:100%;display:block;touch-action:none}
+.hidden{display:none!important}
+.fx{position:fixed;inset:0;pointer-events:none}
+#vignette{background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,.82) 100%)}
+#danger{background:radial-gradient(ellipse at center,transparent 35%,rgba(130,0,0,.75) 100%);opacity:0}
+#flash{background:#900;opacity:0}
+#lockerView{background:repeating-linear-gradient(to bottom,#030303 0 9vh,transparent 9vh 11.5vh);box-shadow:inset 0 0 0 9vw #020202}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 0 4px #000,0 1px 2px #000}
+#objective{position:absolute;left:calc(10px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));max-width:min(360px,58vw);font-size:clamp(11px,2.6vmin,15px);line-height:1.45;background:rgba(0,0,0,.45);border-left:3px solid #8b1e1e;padding:7px 10px}
+#objective b{color:#e9b44c}
+#status{position:absolute;right:calc(10px + env(safe-area-inset-right));top:calc(10px + env(safe-area-inset-top));width:clamp(105px,26vw,170px);font-size:clamp(10px,2.3vmin,13px);text-align:right}
+.bar{height:7px;border:1px solid #888;margin:3px 0 7px;background:#111}
+.bar i{display:block;height:100%;width:100%;background:#d9c56a}
+#stamBar{background:#7fa6b8}
+#pauseBtn{pointer-events:auto;width:42px;height:42px;font:bold 17px monospace;color:#ddd;background:rgba(0,0,0,.55);border:1px solid #666;border-radius:8px}
+#crosshair{position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:rgba(255,255,255,.55)}
+#prompt{position:absolute;left:50%;bottom:14%;transform:translateX(-50%);background:rgba(0,0,0,.72);border:1px solid #776;padding:8px 14px;font-size:clamp(12px,3vmin,16px);text-align:center;width:max-content;max-width:86vw}
+#toast{position:absolute;left:50%;top:28%;transform:translateX(-50%);width:min(520px,88vw);text-align:center;font-size:clamp(13px,3.4vmin,19px);color:#f1e3c6;transition:opacity .5s;opacity:0}
+#touch{position:fixed;inset:0;pointer-events:none}
+#joy{position:absolute;left:calc(16px + env(safe-area-inset-left));bottom:calc(20px + env(safe-area-inset-bottom));width:128px;height:128px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:rgba(255,255,255,.05);pointer-events:auto;touch-action:none}
+#stick{position:absolute;left:37px;top:37px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.28);pointer-events:none}
+#buttons{position:absolute;right:calc(12px + env(safe-area-inset-right));bottom:calc(16px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(2,66px);gap:10px}
+#buttons button{width:66px;height:66px;border-radius:50%;border:2px solid rgba(255,255,255,.3);background:rgba(10,10,10,.5);color:#eee;font:bold 11px monospace;pointer-events:auto;touch-action:none}
+#buttons button.on{background:rgba(150,40,30,.7);border-color:#e88}
+@media (pointer:coarse) and (orientation:portrait){#prompt{bottom:200px}}
+@media (pointer:coarse) and (orientation:landscape){#prompt{bottom:14px;max-width:calc(100vw - 340px);min-width:150px}}
+.screen{position:fixed;inset:0;display:flex;overflow:auto;background:radial-gradient(ellipse at center,rgba(20,8,8,.78),rgba(0,0,0,.96));z-index:10;padding:18px;touch-action:pan-y}
+.panel{margin:auto;width:min(520px,100%);text-align:center}
+h1{font-size:clamp(34px,11vw,66px);letter-spacing:4px;color:#b92a25;text-shadow:0 0 18px #600}
+h2{font-size:clamp(20px,6vw,32px);margin-bottom:12px;color:#d8c9a8;letter-spacing:2px}
+p{margin:9px 0;font-size:14px;line-height:1.55}
+.screen button{display:block;width:min(280px,100%);margin:10px auto;padding:13px;font:bold 15px monospace;letter-spacing:2px;color:#eee;background:#1c1212;border:1px solid #84322c;cursor:pointer}
+.screen button:hover{background:#4a1a17}
+.screen button:disabled{opacity:.5}
+label{display:block;margin:10px auto;width:min(280px,100%);font-size:13px;text-align:left}
+input[type=range]{width:100%;accent-color:#a33;touch-action:pan-x}
+table{margin:auto;border-collapse:collapse;font-size:13px;text-align:left}
+td{border-bottom:1px solid #333;padding:6px 9px}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="vignette" class="fx"></div>
+<div id="lockerView" class="fx hidden"></div>
+<div id="danger" class="fx"></div>
+<div id="flash" class="fx"></div>
+
+<div id="hud" class="hidden">
+  <div id="objective"></div>
+  <div id="status">
+    <div id="batText">PİL 100%</div><div class="bar"><i id="batBar"></i></div>
+    <div>NEFES</div><div class="bar"><i id="stamBar"></i></div>
+    <button id="pauseBtn" aria-label="Duraklat">II</button>
+  </div>
+  <div id="crosshair"></div>
+  <div id="toast"></div>
+  <div id="prompt" class="hidden"></div>
+</div>
+
+<div id="touch" class="hidden">
+  <div id="joy"><div id="stick"></div></div>
+  <div id="buttons">
+    <button id="bFlash">FENER</button><button id="bCrouch">EĞİL</button>
+    <button id="bRun">KOŞ</button><button id="bUse">ETKİ-<br>LEŞ</button>
+  </div>
+</div>
+
+<div id="menu" class="screen"><div class="panel">
+  <h1>03:17</h1><h2>SON VARDİYA</h2>
+  <p>Terk edilmiş yeraltı hastanesinde gece görevlisisin. Saat 03:17'de elektrikler kesildi.<br>Ve koridorda yalnız değilsin.</p>
+  <p><b>3 sigorta bul → jeneratörü çalıştır → anahtarı al → çıkışa ulaş.</b></p>
+  <p id="shortHelp"></p>
+  <button id="startBtn" disabled>YÜKLENİYOR…</button>
+  <button id="helpBtn">KONTROLLER</button>
+  <label>Ses seviyesi<input type="range" class="vol" min="0" max="100" value="70"></label>
+  <label>Bakış hassasiyeti<input type="range" class="sens" min="20" max="250" value="100"></label>
+</div></div>
+
+<div id="help" class="screen hidden"><div class="panel">
+  <h2>KONTROLLER</h2>
+  <table>
+    <tr><td>Hareket</td><td>WASD</td><td>Sol joystick</td></tr>
+    <tr><td>Bakış</td><td>Fare</td><td>Sağ tarafta sürükle</td></tr>
+    <tr><td>Etkileşim</td><td>E</td><td>ETKİLEŞ</td></tr>
+    <tr><td>Fener</td><td>F</td><td>FENER</td></tr>
+    <tr><td>Koşma</td><td>Shift</td><td>KOŞ (aç/kapa)</td></tr>
+    <tr><td>Eğilme</td><td>C</td><td>EĞİL (aç/kapa)</td></tr>
+    <tr><td>Duraklat</td><td>Esc</td><td>II</td></tr>
+  </table>
+  <p>Yaratık seni görür ve duyar. Koşmak gürültü çıkarır; eğilmek seni sessizleştirir. Fener açıkken daha uzaktan fark edilirsin. Seni görmeden dolaba girersen bulamaz.</p>
+  <button id="backBtn">GERİ</button>
+</div></div>
+
+<div id="pause" class="screen hidden"><div class="panel">
+  <h2>DURAKLATILDI</h2>
+  <button id="resumeBtn">DEVAM ET</button>
+  <button class="restart">YENİDEN BAŞLAT</button>
+  <button class="toMenu">ANA MENÜ</button>
+  <label>Ses seviyesi<input type="range" class="vol" min="0" max="100" value="70"></label>
+  <label>Bakış hassasiyeti<input type="range" class="sens" min="20" max="250" value="100"></label>
+</div></div>
+
+<div id="win" class="screen hidden"><div class="panel">
+  <h2>VARDİYA BİTTİ</h2><p>Kapı ardında gri bir sabah var. Kurtuldun.</p><p id="winTime"></p>
+  <button class="restart">YENİDEN OYNA</button><button class="toMenu">ANA MENÜ</button>
+</div></div>
+
+<div id="lose" class="screen hidden"><div class="panel">
+  <h1>YAKALANDIN</h1><p>Saat hâlâ 03:17.</p>
+  <button class="restart">YENİDEN DENE</button><button class="toMenu">ANA MENÜ</button>
+</div></div>
+
+<script type="module">
+const $ = id => document.getElementById(id);
+let THREE;
+try {
+  THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+} catch (err) {
+  $('startBtn').textContent = 'YÜKLENEMEDİ';
+  $('shortHelp').textContent = '3D kütüphanesi yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.';
+  throw err;
+}
+
+/* ---------- GENEL ---------- */
+const canvas = $('game');
+let isTouch = matchMedia('(pointer: coarse)').matches;
+const C = 2.4, W = 25, H = 21, WALL_H = 3.2;
+const wc = i => (i + 0.5) * C;
+const cellOf = v => Math.floor(v / C);
+const rand = (a, b) => a + Math.random() * (b - a);
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const SIDE = { N:{x:0,z:-1,ry:0}, S:{x:0,z:1,ry:Math.PI}, W:{x:-1,z:0,ry:Math.PI/2}, E:{x:1,z:0,ry:-Math.PI/2} };
+const settings = { vol: 70, sens: 100 };
+try { Object.assign(settings, JSON.parse(localStorage.getItem('sonVardiya') || '{}')); } catch (e) {}
+
+let renderer;
+try {
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch, powerPreference: 'high-performance' });
+} catch (err) {
+  $('startBtn').textContent = 'WEBGL YOK';
+  $('shortHelp').textContent = 'Tarayıcın veya cihazın WebGL desteklemiyor.';
+  throw err;
+}
+let pixelRatio = Math.min(devicePixelRatio || 1, isTouch ? 1.25 : 1.5);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.15;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x030405);
+scene.fog = new THREE.FogExp2(0x030405, 0.075);
+const camera = new THREE.PerspectiveCamera(72, 1, 0.05, 70);
+camera.rotation.order = 'YXZ';
+scene.add(camera);
+
+function resize() {
+  const w = window.innerWidth, h = window.innerHeight;
+  renderer.setPixelRatio(pixelRatio);
+  renderer.setSize(w, h, false);
+  camera.aspect = w / Math.max(1, h);
+  camera.fov = camera.aspect < 1 ? 84 : 70;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+/* ---------- DOKULAR ---------- */
+function canvasTex(w, h, draw, rx = 1, ry = 1) {
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.repeat.set(rx, ry);
+  t.anisotropy = 4;
+  return t;
+}
+function grime(g, w, h, n, color) {
+  for (let i = 0; i < n; i++) {
+    g.fillStyle = `rgba(${color},${rand(0.03, 0.16)})`;
+    g.beginPath();
+    g.arc(rand(0, w), rand(0, h), Math.pow(Math.random(), 3) * 28 + 1, 0, 7);
+    g.fill();
+  }
+}
+const wallTex = canvasTex(256, 320, (g, w, h) => {
+  g.fillStyle = '#9a9d8c'; g.fillRect(0, 0, w, h);
+  g.fillStyle = '#62776d'; g.fillRect(0, 195, w, 125);
+  g.strokeStyle = 'rgba(20,30,25,.45)';
+  for (let x = 0; x <= w; x += 32) { g.beginPath(); g.moveTo(x, 195); g.lineTo(x, h); g.stroke(); }
+  for (let y = 195; y <= h; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); }
+  g.fillStyle = '#45261f'; g.fillRect(0, 188, w, 8);
+  grime(g, w, h, 240, '35,30,15');
+  for (let i = 0; i < 9; i++) {
+    const x = rand(0, w), len = rand(40, 180);
+    const gr = g.createLinearGradient(0, 0, 0, len);
+    gr.addColorStop(0, 'rgba(50,35,10,.4)'); gr.addColorStop(1, 'rgba(50,35,10,0)');
+    g.fillStyle = gr; g.fillRect(x, 0, rand(2, 8), len);
+  }
+  g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(0, h - 10, w, 10);
+});
+const floorTex = canvasTex(256, 256, (g, w, h) => {
+  for (let y = 0; y < 4; y++) for (let x = 0; x < 4; x++) {
+    g.fillStyle = (x + y) % 2 ? '#5d5e55' : '#777669';
+    g.fillRect(x * 64, y * 64, 64, 64);
+    g.strokeStyle = '#2b2b25'; g.strokeRect(x * 64, y * 64, 64, 64);
+  }
+  grime(g, w, h, 230, '25,18,8');
+}, W, H);
+const ceilTex = canvasTex(128, 128, (g, w, h) => {
+  g.fillStyle = '#56584f'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#222'; g.lineWidth = 3; g.strokeRect(0, 0, 64, 64); g.strokeRect(64, 64, 64, 64); g.strokeRect(0, 0, w, h);
+  grime(g, w, h, 80, '30,20,5');
+}, W, H);
+const metalTex = canvasTex(128, 128, (g, w, h) => {
+  g.fillStyle = '#8b928f'; g.fillRect(0, 0, w, h);
+  grime(g, w, h, 100, '85,40,10');
+  grime(g, w, h, 60, '0,0,0');
+});
+const haloTex = canvasTex(64, 64, g => {
+  const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  gr.addColorStop(0, 'rgba(255,255,255,.8)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+});
+
+const std = (o) => new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.85, metalness: 0.05 }, o));
+const M = {
+  wall: std({ map: wallTex }), floor: std({ map: floorTex, roughness: 0.65 }), ceil: std({ map: ceilTex }),
+  metal: std({ map: metalTex, roughness: 0.55, metalness: 0.35 }),
+  dark: std({ color: 0x222526, roughness: 0.6, metalness: 0.4 }),
+  wood: std({ color: 0x59402b }), cloth: std({ color: 0x9b998a, roughness: 1 }),
+  blood: std({ color: 0x3b0504, roughness: 0.35 }), door: std({ map: metalTex, color: 0x77877c }),
+  locker: std({ map: metalTex, color: 0x6c8291, metalness: 0.35 }),
+  gold: std({ color: 0xffc640, emissive: 0x6a4500, metalness: 0.7, roughness: 0.3 }),
+  fuse: std({ color: 0xff9a35, emissive: 0x9a3c00, roughness: 0.3 }),
+  batt: std({ color: 0x55dd66, emissive: 0x126a1c }),
+  glass: std({ color: 0x99bbcc, transparent: true, opacity: 0.2, depthWrite: false })
+};
+
+/* ---------- HARİTA ---------- */
+const grid = Array.from({ length: H }, () => Array(W).fill(0));
+const navBlock = new Set();
+function carve(x1, z1, x2, z2) { for (let z = z1; z <= z2; z++) for (let x = x1; x <= x2; x++) grid[z][x] = 1; }
+carve(1,9,23,10); carve(6,1,6,19); carve(18,1,18,19); carve(6,18,18,19);
+carve(1,1,4,5); carve(8,2,11,7); carve(13,2,16,7); carve(20,1,23,6);
+carve(1,13,4,17); carve(9,12,15,15); carve(10,11,14,11); carve(12,16,12,17);
+carve(20,12,23,15); carve(20,17,23,19);
+const doorCells = [[5,3,'DEPO'],[9,8,'101'],[14,8,'102'],[19,3,'JENERATÖR'],[5,15,'NÖBET'],[19,13,'103'],[19,18,'104']];
+doorCells.forEach(d => carve(d[0], d[1], d[0], d[1]));
+const solid = (x, z) => x < 0 || z < 0 || x >= W || z >= H || grid[z][x] === 0;
+
+const colliders = [];
+const doors = [];
+const interactables = [];
+
+function mesh(geo, mat, x, y, z, parent = scene, shadow = true) {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  m.castShadow = shadow; m.receiveShadow = true;
+  parent.add(m);
+  return m;
+}
+const box = (w, h, d, mat, x, y, z, parent, shadow) => mesh(new THREE.BoxGeometry(w, h, d), mat, x, y, z, parent, shadow);
+const cyl = (r1, r2, h, mat, x, y, z, parent, seg = 10) => mesh(new THREE.CylinderGeometry(r1, r2, h, seg), mat, x, y, z, parent);
+function group(x = 0, y = 0, z = 0, parent = scene) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; }
+
+(function buildShell() {
+  const floor = mesh(new THREE.PlaneGeometry(W * C, H * C), M.floor, W * C / 2, 0, H * C / 2, scene, false);
+  floor.rotation.x = -Math.PI / 2;
+  const ceil = mesh(new THREE.PlaneGeometry(W * C, H * C), M.ceil, W * C / 2, WALL_H, H * C / 2, scene, false);
+  ceil.rotation.x = Math.PI / 2;
+  const cells = [];
+  for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+    if (grid[z][x]) continue;
+    let near = false;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (!solid(x + dx, z + dz)) near = true;
+    if (near) cells.push([x, z]);
+  }
+  const walls = new THREE.InstancedMesh(new THREE.BoxGeometry(C, WALL_H, C), M.wall, cells.length);
+  const m4 = new THREE.Matrix4();
+  cells.forEach((c, i) => walls.setMatrixAt(i, m4.makeTranslation(wc(c[0]), WALL_H / 2, wc(c[1]))));
+  walls.castShadow = walls.receiveShadow = true;
+  walls.frustumCulled = false;
+  scene.add(walls);
+})();
+
+function signMesh(text, w, h, color = '#b9d6c4', bg = '#10261e') {
+  const tex = canvasTex(512, Math.round(512 * h / w), (g, cw, ch) => {
+    g.fillStyle = bg; g.fillRect(0, 0, cw, ch);
+    g.strokeStyle = color; g.lineWidth = 6; g.strokeRect(8, 8, cw - 16, ch - 16);
+    let size = Math.floor(ch * 0.55);
+    do { g.font = `bold ${size}px monospace`; size -= 2; } while (g.measureText(text).width > cw - 40 && size > 10);
+    g.fillStyle = color; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(text, cw / 2, ch / 2);
+    grime(g, cw, ch, 35, '0,0,0');
+  });
+  return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, color: 0x999999 }));
+}
+function wallSign(cx, cz, side, text) {
+  const s = SIDE[side], m = signMesh(text, 1.9, 0.42);
+  m.position.set(wc(cx) + s.x * (C / 2 - 0.015), 2.15, wc(cz) + s.z * (C / 2 - 0.015));
+  m.rotation.y = s.ry;
+  scene.add(m);
+}
+wallSign(4,9,'N','DEPO · JENERATÖR →');
+wallSign(11,9,'N','← DEPO   JENERATÖR →');
+wallSign(16,10,'S','ÇIKIŞ →');
+wallSign(8,10,'S','← ÇIKIŞ');
+wallSign(9,18,'N','ÇIKIŞ →');
+wallSign(15,18,'N','← ÇIKIŞ');
+wallSign(18,5,'E','← JENERATÖR');
+
+/* ---------- KAPILAR ---------- */
+for (const [cx, cz, name] of doorCells) {
+  const x = wc(cx), z = wc(cz), spanX = solid(cx - 1, cz) && solid(cx + 1, cz);
+  const pivot = group(spanX ? x - 1.17 : x, 0, spanX ? z : z - 1.17);
+  box(spanX ? 2.32 : 0.1, 2.58, spanX ? 0.1 : 2.32, M.door, spanX ? 1.17 : 0, 1.29, spanX ? 0 : 1.17, pivot);
+  for (const s of [-1, 1]) {
+    const hx = spanX ? 2.0 : s * 0.1, hz = spanX ? s * 0.1 : 2.0;
+    box(0.09, 0.09, 0.09, M.dark, hx, 1.1, hz, pivot, false);
+    const win = box(spanX ? 0.5 : 0.01, 0.4, spanX ? 0.01 : 0.5, M.dark, spanX ? 1.17 : s * 0.056, 1.75, spanX ? s * 0.056 : 1.17, pivot, false);
+    win.castShadow = false;
+    const sg = signMesh(name, 1.5, 0.4);
+    sg.position.set(spanX ? x : x + s * 0.111, 2.9, spanX ? z + s * 0.111 : z);
+    sg.rotation.y = spanX ? (s > 0 ? 0 : Math.PI) : s * Math.PI / 2;
+    scene.add(sg);
+  }
+  box(spanX ? C : 0.2, WALL_H - 2.6, spanX ? 0.2 : C, M.dark, x, 2.9, z);
+  const door = { x, z, spanX, pivot, open: false, angle: 0,
+    minX: x - (spanX ? 1.2 : 0.08), maxX: x + (spanX ? 1.2 : 0.08),
+    minZ: z - (spanX ? 0.08 : 1.2), maxZ: z + (spanX ? 0.08 : 1.2) };
+  door.active = () => !door.open;
+  doors.push(door); colliders.push(door);
+  interactables.push({ x, z, y: 1.2, range: 2.1, door: true,
+    text: () => door.open ? 'Kapıyı kapat' : 'Kapıyı aç',
+    use: () => {
+      if (door.open && (overlaps(door, player.x, player.z, 0.4) || overlaps(door, monster.x, monster.z, 0.6))) return toast('Kapının önü kapalı.');
+      door.open = !door.open; sfx.door(1);
+      hearNoise(x, z, player.crouch ? 4 : 8);
+    } });
+}
+function overlaps(c, x, z, r) { return x + r > c.minX && x - r < c.maxX && z + r > c.minZ && z - r < c.maxZ; }
+
+/* ---------- MOBİLYA ---------- */
+function place(cx, cz, side, width, depth, build, along = 0, collide = true) {
+  const s = SIDE[side], alongX = s.z !== 0;
+  const x = wc(cx) + s.x * (C / 2 - depth / 2 - 0.02) + (alongX ? along : 0);
+  const z = wc(cz) + s.z * (C / 2 - depth / 2 - 0.02) + (alongX ? 0 : along);
+  const g = group(x, 0, z);
+  g.rotation.y = s.ry;
+  build(g);
+  const hx = (alongX ? width : depth) / 2, hz = (alongX ? depth : width) / 2;
+  if (collide) colliders.push({ minX: x - hx, maxX: x + hx, minZ: z - hz, maxZ: z + hz });
+  return { x, z, g };
+}
+const bed = (cx, cz, side) => place(cx, cz, side, 2.05, 0.95, g => {
+  box(2.05, 0.12, 0.95, M.dark, 0, 0.45, 0, g);
+  box(1.95, 0.18, 0.88, M.cloth, 0, 0.6, 0, g);
+  box(0.45, 0.12, 0.65, M.cloth, -0.68, 0.74, 0, g);
+  box(0.6, 0.02, 0.5, M.blood, 0.15, 0.7, 0.05, g, false);
+  for (const x of [-1, 1]) {
+    box(0.07, x < 0 ? 1.05 : 0.8, 0.95, M.metal, x, x < 0 ? 0.52 : 0.4, 0, g);
+  }
+});
+const table = (cx, cz, side) => place(cx, cz, side, 1.1, 0.65, g => {
+  box(1.1, 0.07, 0.65, M.wood, 0, 0.78, 0, g);
+  for (const x of [-0.48, 0.48]) for (const z of [-0.26, 0.26]) box(0.07, 0.76, 0.07, M.dark, x, 0.38, z, g);
+  box(0.25, 0.01, 0.32, M.cloth, -0.32, 0.822, 0.05, g, false).rotation.y = 0.4;
+});
+const cabinet = (cx, cz, side) => place(cx, cz, side, 1.0, 0.5, g => {
+  box(1, 1.8, 0.5, M.metal, 0, 0.9, 0, g);
+  box(0.02, 1.6, 0.02, M.dark, 0, 0.9, 0.26, g, false);
+  for (const x of [-0.1, 0.1]) box(0.04, 0.18, 0.04, M.dark, x, 1.05, 0.27, g, false);
+});
+const shelf = (cx, cz, side) => place(cx, cz, side, 2.1, 0.55, g => {
+  for (const x of [-1, 1]) box(0.08, 2.3, 0.55, M.dark, x, 1.15, 0, g);
+  for (let i = 0; i < 4; i++) {
+    const y = 0.2 + i * 0.65;
+    box(2.05, 0.06, 0.55, M.metal, 0, y, 0, g);
+    for (let k = 0; k < 3; k++) if (Math.random() < 0.65) {
+      const h = rand(0.18, 0.4);
+      box(rand(0.25, 0.5), h, 0.38, k % 2 ? M.wood : M.cloth, -0.65 + k * 0.65, y + h / 2 + 0.03, 0, g);
+    }
+  }
+});
+const gurney = (cx, cz, side) => place(cx, cz, side, 1.9, 0.75, g => {
+  box(1.9, 0.1, 0.75, M.metal, 0, 0.8, 0, g);
+  box(1.7, 0.2, 0.55, M.cloth, 0, 0.95, 0, g);
+  mesh(new THREE.SphereGeometry(0.17, 10, 8), M.cloth, -0.6, 1.05, 0, g);
+  box(0.5, 0.03, 0.4, M.blood, 0.1, 1.055, 0, g, false);
+  for (const x of [-0.8, 0.8]) for (const z of [-0.28, 0.28]) cyl(0.03, 0.03, 0.78, M.dark, x, 0.39, z, g);
+});
+
+// Nöbet odası
+const startDesk = table(1,13,'N'); cabinet(4,13,'N'); bed(2,17,'S');
+// Depo
+shelf(1,1,'N'); shelf(2,1,'N'); shelf(1,3,'W'); shelf(1,4,'W');
+const tDepo = table(4,1,'N');
+place(3,5,'S',0.9,0.9,g => { box(0.9,0.8,0.9,M.wood,0,0.4,0,g); box(0.6,0.55,0.6,M.wood,0.05,1.08,0,g); });
+// Hasta odaları
+bed(8,2,'W'); bed(8,5,'W'); bed(11,3,'E'); cabinet(10,2,'N'); const t101 = table(11,6,'E');
+bed(13,3,'W'); bed(16,4,'E'); bed(16,6,'E'); const t102 = table(14,2,'N'); cabinet(13,6,'W');
+bed(21,12,'N'); bed(21,15,'S'); const t103 = table(23,13,'E'); cabinet(23,15,'S');
+bed(22,19,'S'); const t104 = table(23,17,'E');
+const tGen = table(21,1,'N');
+for (const along of [-0.6, 0.2]) place(23,6,'E',0.7,0.7,g => { cyl(0.34,0.34,1,M.metal,0,0.5,0,g); }, along);
+gurney(15,10,'S'); gurney(6,19,'W');
+// Hemşire bankosu
+(function nurseStation() {
+  const x = wc(12), z = wc(13);
+  box(6.6, 1.05, 0.6, M.wood, x, 0.525, z);
+  box(6.8, 0.08, 0.78, M.metal, x, 1.09, z);
+  colliders.push({ minX: x - 3.4, maxX: x + 3.4, minZ: z - 0.39, maxZ: z + 0.39 });
+  for (let i = 11; i <= 13; i++) navBlock.add(i + ',13');
+  for (const dx of [-1.8, 1.4]) {
+    box(0.6, 0.42, 0.08, M.dark, x + dx, 1.45, z);
+    box(0.1, 0.12, 0.1, M.dark, x + dx, 1.18, z);
+  }
+  const s = signMesh('HEMŞİRE BANKOSU', 2.6, 0.42);
+  s.position.set(x, 0.65, z - 0.312); s.rotation.y = Math.PI; scene.add(s);
+})();
+// Yerde kan ve kir lekeleri
+(function stains() {
+  const tex = canvasTex(128, 128, g => {
+    g.fillStyle = 'rgba(55,3,2,.85)';
+    for (let i = 0; i < 45; i++) {
+      const a = rand(0, 7), d = Math.pow(Math.random(), 2) * 52;
+      g.beginPath(); g.arc(64 + Math.cos(a) * d, 64 + Math.sin(a) * d, rand(2, 14) * (1 - d / 70), 0, 7); g.fill();
+    }
+  });
+  const mat = std({ map: tex, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, roughness: 0.4 });
+  [[3,9],[7,10],[12,9],[17,10],[6,5],[18,14],[10,5],[22,13],[12,18],[21,4],[6,14],[14,14]].forEach(([cx, cz]) => {
+    const s = rand(0.9, 2.1);
+    const p = mesh(new THREE.PlaneGeometry(s, s), mat, wc(cx) + rand(-0.5, 0.5), 0.006, wc(cz) + rand(-0.5, 0.5), scene, false);
+    p.rotation.set(-Math.PI / 2, 0, rand(0, 7));
+  });
+  const msg = signMesh('SAATE BAKMA', 2, 0.55, '#8d1510', '#77796c');
+  msg.position.set(wc(20), 1.6, wc(9) - C / 2 + 0.02); scene.add(msg);
+})();
+
+/* ---------- DOLAPLAR ---------- */
+const lockers = [[3,10,'S'],[13,9,'N'],[9,15,'S'],[21,10,'S'],[10,18,'N'],[18,16,'E'],[6,5,'W']].map(([cx, cz, side]) => {
+  const p = place(cx, cz, side, 0.95, 0.7, g => {
+    box(0.95, 2.15, 0.7, M.locker, 0, 1.075, 0, g);
+    for (let i = 0; i < 5; i++) box(0.55, 0.035, 0.02, M.dark, 0, 1.45 + i * 0.09, 0.355, g, false);
+    box(0.05, 0.22, 0.05, M.metal, 0.33, 1.05, 0.37, g, false);
+  });
+  const s = SIDE[side];
+  const locker = { x: p.x, z: p.z, g: p.g, fx: wc(cx), fz: wc(cz), yaw: Math.atan2(s.x, s.z) };
+  interactables.push({ x: p.x, z: p.z, y: 1.2, range: 1.9, text: () => 'Dolaba saklan', use: () => hide(locker) });
+  return locker;
+});
+
+/* ---------- EŞYALAR ---------- */
+function halo(color, parent, size) {
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: haloTex, color, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.4 }));
+  s.scale.set(size, size, 1); parent.add(s);
+}
+function makeFuse() {
+  const g = group();
+  const a = cyl(0.07, 0.07, 0.26, M.fuse, 0, 0, 0, g); a.rotation.z = Math.PI / 2;
+  for (const x of [-0.15, 0.15]) cyl(0.085, 0.085, 0.07, M.metal, x, 0, 0, g).rotation.z = Math.PI / 2;
+  halo(0xff8822, g, 0.7);
+  return g;
+}
+function makeBattery() {
+  const g = group();
+  cyl(0.07, 0.07, 0.22, M.batt, 0, 0, 0, g);
+  cyl(0.03, 0.03, 0.04, M.metal, 0, 0.13, 0, g);
+  halo(0x44ff66, g, 0.5);
+  return g;
+}
+const fuses = [0, 1, 2].map(() => {
+  const item = { g: makeFuse(), taken: false };
+  item.it = { x: 0, z: 0, y: 0.9, range: 2.1, enabled: () => !item.taken, text: () => 'Sigortayı al',
+    use: () => {
+      item.taken = true; item.g.visible = false; game.carried++; sfx.pickup();
+      const total = game.carried + game.inserted;
+      toast(`Sigorta alındı (${total}/3)`);
+      hud();
+      if (total === 2) later(1.2, scareBlackout);
+    } };
+  interactables.push(item.it);
+  return item;
+});
+const fuseSpots = [tDepo, t101, t102, t103, t104];
+const batterySpots = [[startDesk.x + 0.3, 0.93, startDesk.z], [wc(12) - 0.4, 1.25, wc(13)], [t101.x, 0.93, t101.z + 0.35],
+  [wc(3), 0.12, wc(2)], [wc(18), 0.12, wc(12)], [tGen.x, 0.93, tGen.z], [wc(16), 0.12, wc(19)], [wc(22), 0.12, wc(14)]];
+const batteries = batterySpots.map(([x, y, z]) => {
+  const item = { g: makeBattery(), taken: false };
+  item.g.position.set(x, y, z);
+  interactables.push({ x, z, y, range: 2.0, enabled: () => !item.taken, text: () => 'Bataryayı al',
+    use: () => {
+      if (player.battery > 95) return toast('Pilin zaten dolu.');
+      item.taken = true; item.g.visible = false; player.battery = Math.min(100, player.battery + 45);
+      sfx.pickup(); toast('Pil yenilendi.');
+    } });
+  return item;
+});
+interactables.push({ x: startDesk.x, z: startDesk.z, y: 0.85, range: 1.8, text: () => 'Vardiya notunu oku',
+  use: () => toast('"Sigortalar odalara dağıtıldı. Anahtar, bankodaki elektrikli kutuda. 03:17\'den sonra koşma. DUYUYOR."', 7) });
+
+/* ---------- JENERATÖR, ANAHTAR, ÇIKIŞ ---------- */
+const genLamps = [];
+const genPos = { x: wc(23) + C / 2 - 0.62, z: wc(3) + 1.0 };
+place(23,3,'E',2.7,1.2,g => {
+  box(2.7, 0.2, 1.2, M.dark, 0, 0.1, 0, g);
+  box(1.7, 1.1, 1.0, std({ map: metalTex, color: 0xb59b42 }), -0.45, 0.75, 0, g);
+  cyl(0.45, 0.45, 0.8, M.dark, 0.85, 0.7, 0, g).rotation.z = Math.PI / 2;
+  cyl(0.09, 0.09, 1.9, M.metal, -1.1, 2.2, -0.25, g);
+  box(0.8, 0.45, 0.08, M.dark, -0.45, 0.95, 0.53, g);
+  for (let i = 0; i < 3; i++) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0x440000 });
+    mesh(new THREE.SphereGeometry(0.06, 8, 6), mat, -0.68 + i * 0.23, 0.98, 0.6, g, false);
+    genLamps.push(mat);
+  }
+}, 1.2);
+for (const z of [3, 4]) navBlock.add('23,' + z);
+interactables.push({ x: genPos.x - 0.3, z: genPos.z, y: 1, range: 2.3,
+  enabled: () => !game.power,
+  text: () => game.inserted === 3 ? 'Jeneratörü çalıştır' : game.carried ? 'Sigortaları tak' : `Jeneratör (${game.inserted}/3 sigorta)`,
+  use: () => {
+    if (game.inserted === 3) {
+      game.power = true; sfx.generator(); toast('Jeneratör çalıştı! Bankodaki anahtar kutusu açıldı. O da duydu…', 5);
+      cabinetLamp.color.set(0x22ff55);
+      hearNoise(genPos.x, genPos.z, 999);
+    } else if (game.carried) {
+      game.inserted += game.carried; game.carried = 0; sfx.click();
+      genLamps.forEach((m, i) => m.color.set(i < game.inserted ? 0x33ff55 : 0x440000));
+      toast(game.inserted === 3 ? 'Tüm sigortalar takıldı. Şimdi çalıştır.' : `${3 - game.inserted} sigorta daha gerekli.`);
+    } else toast(`${3 - game.inserted} sigorta eksik.`);
+    hud();
+  } });
+
+const cabinetLamp = new THREE.MeshBasicMaterial({ color: 0xff2222 });
+const keyMesh = group();
+let keyGlass;
+(function keyBox() {
+  const x = wc(9) - C / 2 + 0.12, z = wc(14);
+  box(0.08, 0.8, 0.8, M.dark, x - 0.06, 1.35, z);
+  for (const d of [-0.4, 0.4]) { box(0.2, 0.8, 0.05, M.metal, x + 0.03, 1.35, z + d); box(0.2, 0.05, 0.85, M.metal, x + 0.03, 1.35 + d, z); }
+  keyGlass = box(0.02, 0.75, 0.75, M.glass, x + 0.13, 1.35, z, scene, false);
+  mesh(new THREE.SphereGeometry(0.05, 8, 6), cabinetLamp, x + 0.08, 1.85, z, scene, false);
+  keyMesh.position.set(x + 0.04, 1.4, z);
+  const ring = mesh(new THREE.TorusGeometry(0.08, 0.025, 8, 16), M.gold, 0, 0.1, 0, keyMesh); ring.rotation.y = Math.PI / 2;
+  box(0.035, 0.25, 0.035, M.gold, 0, -0.1, 0, keyMesh);
+  box(0.035, 0.035, 0.1, M.gold, 0, -0.2, 0.05, keyMesh);
+  halo(0xffbb33, keyMesh, 0.5);
+  interactables.push({ x: x + 0.2, z, y: 1.35, range: 2.0, enabled: () => !game.key,
+    text: () => game.power ? 'Çıkış anahtarını al' : 'Anahtar kutusu (elektrik yok)',
+    use: () => {
+      if (!game.power) { sfx.click(); return toast('Elektronik kilit çalışmıyor. Önce jeneratör.'); }
+      game.key = true; keyMesh.visible = false; keyGlass.visible = false; sfx.pickup();
+      toast('Çıkış anahtarı sende. Güneydeki çıkışa koş!', 4); hud();
+      later(1.5, () => { hearNoise(player.x, player.z, 999); sfx.stinger(); });
+    } });
+})();
+(function exitDoor() {
+  const x = wc(12), z = wc(19) + C / 2 - 0.06;
+  box(1.9, 2.6, 0.08, std({ map: metalTex, color: 0x8a3a32 }), x, 1.3, z);
+  box(0.04, 2.5, 0.02, M.dark, x, 1.3, z - 0.05);
+  box(1.6, 0.08, 0.08, M.metal, x, 1.1, z - 0.08);
+  const s = signMesh('ÇIKIŞ', 1.3, 0.42, '#7dffa0', '#04321a');
+  s.material.color.set(0xffffff); s.material.fog = false;
+  s.position.set(x, 2.9, z - 0.04); s.rotation.y = Math.PI; scene.add(s);
+  interactables.push({ x, z: z - 0.15, y: 1.2, range: 2.1, text: () => game.key ? 'Kapıyı aç ve kaç' : 'Çıkış kapısı (kilitli)',
+    use: () => {
+      if (!game.key) { sfx.click(); return toast('Kilitli. Anahtar gerekiyor.'); }
+      win();
+    } });
+})();
+
+/* ---------- IŞIKLAR ---------- */
+scene.add(new THREE.HemisphereLight(0x71819a, 0x231b15, 0.42));
+const lampDefs = [[2,15,0],[6,13,1],[6,7,0],[3,9,1],[9,10,0],[15,9,1],[21,10,1],[18,6,0],[18,15,1],[12,13,0],[9,19,1],[12,19,0],
+  [3,3,1],[10,5,1],[15,4,0],[22,3,0],[22,13,1],[22,18,0],[6,2,1],[12,9,2],[18,11,2],[15,18,2],[21,5,2]];
+const lamps = lampDefs.map(([cx, cz, type]) => {
+  const mat = new THREE.MeshBasicMaterial({ color: 0x333333 });
+  box(0.9, 0.06, 0.25, M.dark, wc(cx), WALL_H - 0.03, wc(cz), scene, false);
+  box(0.8, 0.04, 0.16, mat, wc(cx), WALL_H - 0.08, wc(cz), scene, false);
+  return { x: wc(cx), z: wc(cz), type, mat, level: 0, phase: rand(0, 100) };
+});
+const pool = Array.from({ length: isTouch ? 3 : 5 }, () => {
+  const l = new THREE.PointLight(0xc9d8b0, 0, 9, 1.5); scene.add(l);
+  return { l, lamp: null };
+});
+const flashlight = new THREE.SpotLight(0xfff0d0, 0, 24, 0.5, 0.55, 1.25);
+flashlight.position.set(0.22, -0.18, 0.05);
+flashlight.target.position.set(0, -0.02, -3);
+flashlight.castShadow = true;
+flashlight.shadow.mapSize.setScalar(isTouch ? 512 : 1024);
+flashlight.shadow.camera.near = 0.2;
+flashlight.shadow.camera.far = 24;
+flashlight.shadow.bias = -0.002;
+flashlight.shadow.normalBias = 0.03;
+camera.add(flashlight, flashlight.target);
+const scareLight = new THREE.PointLight(0xff3020, 0, 4, 1.2);
+scene.add(scareLight);
+
+/* ---------- YARATIK ---------- */
+const monster = { x: 0, z: 0, heading: 0, state: 'patrol', path: [], repath: 0, suspicion: 0, lastSeen: null, seeing: false,
+  seenAgo: 99, wait: 0, searchT: 0, locker: null, phase: 0, stride: 0 };
+const body = group();
+const parts = {};
+(function buildMonster() {
+  const skin = std({ color: 0x8b8176, roughness: 0.6 });
+  const flesh = std({ color: 0x3d100d, roughness: 0.4 });
+  const eye = new THREE.MeshBasicMaterial({ color: 0xff2a15, fog: false });
+  const torso = group(0, 1.15, 0, body); parts.torso = torso; torso.rotation.x = 0.28;
+  cyl(0.29, 0.14, 0.85, skin, 0, 0.42, 0, torso);
+  cyl(0.15, 0.19, 0.25, flesh, 0, -0.04, 0, torso);
+  for (let i = 0; i < 4; i++) {
+    const rib = mesh(new THREE.TorusGeometry(0.17 + i * 0.027, 0.022, 5, 12, Math.PI), flesh, 0, 0.25 + i * 0.13, 0.09 + i * 0.015, torso);
+    rib.rotation.x = Math.PI / 2;
+  }
+  for (let i = 0; i < 5; i++) mesh(new THREE.ConeGeometry(0.05, 0.18, 5), flesh, 0, 0.2 + i * 0.15, -0.2 - i * 0.02, torso).rotation.x = -1.7;
+  const head = group(0, 1.05, 0.08, torso); parts.head = head;
+  mesh(new THREE.SphereGeometry(0.21, 16, 12), skin, 0, 0, 0, head).scale.set(0.9, 1.2, 1);
+  for (const x of [-0.075, 0.075]) {
+    mesh(new THREE.SphereGeometry(0.055, 8, 6), flesh, x, 0.05, 0.175, head);
+    mesh(new THREE.SphereGeometry(0.027, 8, 6), eye, x, 0.05, 0.22, head, false);
+  }
+  mesh(new THREE.SphereGeometry(0.105, 10, 8), flesh, 0, -0.12, 0.15, head).scale.set(1, 1.1, 0.6);
+  const jaw = group(0, -0.14, 0.06, head); parts.jaw = jaw;
+  box(0.2, 0.06, 0.17, skin, 0, -0.08, 0.08, jaw);
+  for (let i = 0; i < 6; i++) {
+    const tx = -0.075 + i * 0.03;
+    mesh(new THREE.ConeGeometry(0.012, 0.065, 4), M.cloth, tx, -0.035, 0.155, jaw, false);
+    mesh(new THREE.ConeGeometry(0.012, 0.065, 4), M.cloth, tx, -0.085, 0.215, head, false).rotation.x = Math.PI;
+  }
+  parts.arms = []; parts.legs = [];
+  for (const s of [-1, 1]) {
+    const arm = group(s * 0.34, 0.75, 0, torso);
+    cyl(0.075, 0.05, 0.65, skin, s * 0.04, -0.3, 0, arm);
+    const fore = group(s * 0.08, -0.62, 0, arm); fore.rotation.x = -0.45;
+    cyl(0.05, 0.035, 0.7, skin, 0, -0.33, 0, fore);
+    for (let i = -1; i <= 1; i++) {
+      const claw = mesh(new THREE.ConeGeometry(0.022, 0.3, 5), flesh, i * 0.05, -0.8, 0.02, fore);
+      claw.rotation.set(Math.PI, 0, i * 0.2);
+    }
+    parts.arms.push(arm);
+    const leg = group(s * 0.15, 1.12, 0, body);
+    cyl(0.1, 0.065, 0.6, skin, 0, -0.28, 0.02, leg);
+    cyl(0.065, 0.04, 0.55, skin, 0, -0.82, 0, leg);
+    box(0.14, 0.08, 0.32, flesh, 0, -1.08, 0.08, leg);
+    parts.legs.push(leg);
+  }
+})();
+
+function animateMonster(dt, speed) {
+  monster.phase += dt * (speed > 0.1 ? speed * 3 : 1.4);
+  const p = monster.phase, amp = speed > 0.1 ? Math.min(0.75, speed * 0.22) : 0.03;
+  const chase = monster.state === 'chase' || monster.state === 'locker';
+  parts.legs[0].rotation.x = Math.sin(p) * amp;
+  parts.legs[1].rotation.x = -Math.sin(p) * amp;
+  parts.arms[0].rotation.x = chase ? -1.25 + Math.sin(p) * 0.3 : -Math.sin(p) * amp * 0.6;
+  parts.arms[1].rotation.x = chase ? -1.25 - Math.sin(p) * 0.3 : Math.sin(p) * amp * 0.6;
+  parts.torso.rotation.x = (chase ? 0.48 : 0.26) + Math.sin(p * 2) * 0.04;
+  const twitch = Math.random() < 0.02;
+  parts.head.rotation.z = twitch ? rand(-0.6, 0.6) : parts.head.rotation.z * 0.92;
+  parts.head.rotation.y = chase ? 0 : Math.sin(p * 0.37) * 0.5;
+  parts.head.rotation.x = -parts.torso.rotation.x * 0.8;
+  parts.jaw.rotation.x = chase ? 0.45 + Math.sin(p * 3) * 0.2 : 0.08;
+  body.position.set(monster.x, Math.abs(Math.cos(p)) * amp * 0.08, monster.z);
+  body.rotation.y = monster.heading;
+}
+
+/* ---------- ALGI VE YOL BULMA ---------- */
+function lineOfSight(ax, az, bx, bz) {
+  const d = Math.hypot(bx - ax, bz - az), n = Math.ceil(d / 0.2);
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    if (solid(cellOf(ax + (bx - ax) * t), cellOf(az + (bz - az) * t))) return false;
+  }
+  for (const o of doors) {
+    if (o.open) continue;
+    const a = o.spanX ? az - o.z : ax - o.x, b = o.spanX ? bz - o.z : bx - o.x;
+    if (a * b >= 0) continue;
+    const t = a / (a - b), cross = o.spanX ? ax + (bx - ax) * t : az + (bz - az) * t;
+    if (Math.abs(cross - (o.spanX ? o.x : o.z)) < 1.2) return false;
+  }
+  return true;
+}
+function clearWalk(ax, az, bx, bz) {
+  const d = Math.hypot(bx - ax, bz - az) || 1;
+  const px = -(bz - az) / d * 0.35, pz = (bx - ax) / d * 0.35;
+  for (const s of [-1, 0, 1]) {
+    if (!lineOfSight(ax + px * s, az + pz * s, bx + px * s, bz + pz * s)) return false;
+  }
+  for (let i = 1, n = Math.ceil(d / 0.3); i < n; i++) {
+    if (navBlock.has(cellOf(ax + (bx - ax) * i / n) + ',' + cellOf(az + (bz - az) * i / n))) return false;
+  }
+  return true;
+}
+function findPath(tx, tz) {
+  const sx = cellOf(monster.x), sz = cellOf(monster.z), gx = cellOf(tx), gz = cellOf(tz);
+  if (solid(gx, gz) || solid(sx, sz)) return [];
+  const start = sz * W + sx, goal = gz * W + gx;
+  const prev = new Int32Array(W * H).fill(-1), queue = [start];
+  prev[start] = start;
+  for (let h = 0; h < queue.length && prev[goal] < 0; h++) {
+    const c = queue[h], x = c % W, z = Math.floor(c / W);
+    for (const [dx, dz] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nx = x + dx, nz = z + dz, k = nz * W + nx;
+      if (solid(nx, nz) || prev[k] >= 0 || (k !== goal && navBlock.has(nx + ',' + nz))) continue;
+      prev[k] = c; queue.push(k);
+    }
+  }
+  if (prev[goal] < 0) return [];
+  const path = [];
+  for (let c = goal; c !== start; c = prev[c]) path.unshift({ x: wc(c % W), z: wc(Math.floor(c / W)) });
+  const here = { x: wc(sx), z: wc(sz) };
+  if (!path.length || !clearWalk(monster.x, monster.z, path[0].x, path[0].z)) path.unshift(here);
+  return path;
+}
+const patrolPoints = [[3,9],[6,3],[6,15],[10,4],[15,5],[21,4],[18,2],[18,18],[22,13],[21,18],[12,18],[10,12],[14,15],[23,10],[3,3],[6,19],[12,9]];
+function nextPatrol() {
+  let options = patrolPoints.map(([x, z]) => ({ x: wc(x), z: wc(z) }));
+  if (Math.random() < 0.35) {
+    const near = options.filter(p => Math.hypot(p.x - player.x, p.z - player.z) < 14);
+    if (near.length) options = near;
+  }
+  const p = options[Math.floor(Math.random() * options.length)];
+  monster.path = findPath(p.x, p.z);
+}
+function hearNoise(x, z, radius) {
+  if (monster.state === 'chase' || monster.state === 'locker' || game.time < 10) return;
+  if (Math.hypot(x - monster.x, z - monster.z) > radius) return;
+  if (monster.state === 'investigate' && monster.repath > 0) return;
+  monster.state = 'investigate'; monster.repath = 0.7;
+  monster.path = findPath(x, z);
+}
+function updateMonster(dt) {
+  const m = monster;
+  const dist = Math.hypot(player.x - m.x, player.z - m.z);
+  m.repath -= dt; m.seenAgo += dt;
+  m.seeing = false;
+  if (!player.hidden && game.time > 10) {
+    let range = flashlightOn() ? 14 : 7.5;
+    if (player.crouch) range *= 0.65;
+    const dot = ((player.x - m.x) * Math.sin(m.heading) + (player.z - m.z) * Math.cos(m.heading)) / (dist || 1);
+    const inView = dist < 2.2 || (dist < range && (dot > 0.35 || (m.state === 'chase' && dist < 9)));
+    if (inView && lineOfSight(m.x, m.z, player.x, player.z)) {
+      m.seeing = true;
+      m.suspicion = Math.min(1, m.suspicion + dt * (dist < 4 ? 3.5 : 1.1));
+    }
+  }
+  if (!m.seeing) m.suspicion = Math.max(0, m.suspicion - dt * 0.4);
+  if (m.seeing && (m.suspicion >= 1 || m.state === 'chase')) {
+    if (m.state !== 'chase') { sfx.stinger(); flash(0.45); m.repath = 0; toast('SENİ GÖRDÜ!', 2); }
+    m.state = 'chase'; m.seenAgo = 0; m.lastSeen = { x: player.x, z: player.z };
+  }
+
+  let speed = { patrol: 1.35, investigate: 2.1, chase: game.key ? 3.75 : 3.45, search: 1.8, locker: 2.6 }[m.state];
+  if (m.wait > 0) { m.wait -= dt; speed = 0; }
+
+  let target = null;
+  if (speed) {
+    if (m.state === 'chase' && m.seeing && clearWalk(m.x, m.z, player.x, player.z)) {
+      target = { x: player.x, z: player.z }; m.path = [];
+    } else {
+      if (m.state === 'chase' && m.repath <= 0) {
+        if (m.seenAgo < 1.5) m.lastSeen = { x: player.x, z: player.z };
+        m.path = findPath(m.lastSeen.x, m.lastSeen.z); m.repath = 0.4;
+      }
+      while (m.path.length && Math.hypot(m.path[0].x - m.x, m.path[0].z - m.z) < 0.15) m.path.shift();
+      target = m.path[0] || null;
+    }
+  }
+  if (target) {
+    const door = doors.find(o => !o.open && Math.hypot(o.x - m.x, o.z - m.z) < 1.8 && Math.hypot(target.x - o.x, target.z - o.z) < C + 0.2);
+    if (door) {
+      door.open = true; m.wait = m.state === 'chase' ? 0.7 : 1.1; speed = 0;
+      sfx.door(clamp(1.3 - dist / 25, 0.15, 1));
+    } else {
+      const dx = target.x - m.x, dz = target.z - m.z, d = Math.hypot(dx, dz) || 1;
+      const step = Math.min(d, speed * dt);
+      m.x += dx / d * step; m.z += dz / d * step;
+      const want = Math.atan2(dx, dz);
+      m.heading += Math.atan2(Math.sin(want - m.heading), Math.cos(want - m.heading)) * Math.min(1, dt * 9);
+    }
+  } else if (m.wait <= 0) {
+    speed = 0;
+    if (m.state === 'patrol') { m.wait = rand(0.4, 1.8); nextPatrol(); }
+    else if (m.state === 'chase' || m.state === 'investigate') {
+      if (!(m.state === 'chase' && m.seeing)) { m.state = 'search'; m.searchT = 9; m.wait = 1.2; }
+    } else if (m.state === 'search') {
+      const cx = cellOf(m.x) + Math.round(rand(-3, 3)), cz = cellOf(m.z) + Math.round(rand(-3, 3));
+      if (!solid(cx, cz)) { m.path = findPath(wc(cx), wc(cz)); m.wait = 0.5; }
+    } else if (m.state === 'locker') {
+      if (player.hidden === m.locker && Math.hypot(m.x - m.locker.fx, m.z - m.locker.fz) < 0.8) return caught();
+      m.state = 'search'; m.searchT = 7;
+    }
+  }
+  if (m.state === 'search') {
+    m.searchT -= dt;
+    if (m.searchT <= 0) { m.state = 'patrol'; nextPatrol(); }
+  }
+  animateMonster(dt, speed);
+  m.stride += speed * dt;
+  if (m.stride > 1.1) {
+    m.stride = 0;
+    if (dist < 18) {
+      const rel = Math.atan2(m.x - player.x, m.z - player.z);
+      sfx.thud(Math.pow(1 - dist / 18, 1.5), clamp(Math.sin(player.yaw + Math.PI - rel), -1, 1));
+    }
+  }
+  if (!player.hidden && dist < 0.95 && lineOfSight(m.x, m.z, player.x, player.z)) caught();
+}
+
+/* ---------- SES ---------- */
+const audio = { ctx: null, master: null, noise: null, drone: null, gen: null, heart: 0, creepy: 12 };
+function initAudio() {
+  const AC = window.AudioContext || window.webkitAudioContext;
+  if (!AC) return;
+  if (!audio.ctx) {
+    const ctx = audio.ctx = new AC();
+    audio.master = ctx.createGain();
+    audio.master.connect(ctx.destination);
+    audio.noise = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const data = audio.noise.getChannelData(0);
+    for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+    const low = ctx.createGain(); low.gain.value = 0.09; low.connect(audio.master);
+    for (const f of [41, 43.5, 82.7]) { const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.value = f; o.connect(low); o.start(); }
+    const wind = ctx.createBufferSource(); wind.buffer = audio.noise; wind.loop = true;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 220;
+    const wg = ctx.createGain(); wg.gain.value = 0.12;
+    wind.connect(lp).connect(wg).connect(audio.master); wind.start();
+    const tg = ctx.createGain(); tg.gain.value = 0; tg.connect(audio.master);
+    for (const f of [110, 116.5]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(tg); o.start(); }
+    audio.drone = tg;
+  }
+  setVolume();
+  audio.ctx.resume().catch(() => {});
+}
+function setVolume() { if (audio.master) audio.master.gain.value = settings.vol / 100; }
+function envGain(vol, dur, pan = 0, attack = 0.008) {
+  const ctx = audio.ctx, g = ctx.createGain(), t = ctx.currentTime;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(Math.max(0.0002, vol), t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  if (pan && ctx.createStereoPanner) {
+    const p = ctx.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(audio.master);
+  } else g.connect(audio.master);
+  return g;
+}
+function tone(type, f1, f2, dur, vol, pan, attack) {
+  if (!audio.ctx) return;
+  const o = audio.ctx.createOscillator(), t = audio.ctx.currentTime;
+  o.type = type;
+  o.frequency.setValueAtTime(f1, t);
+  o.frequency.exponentialRampToValueAtTime(f2, t + dur);
+  o.connect(envGain(vol, dur, pan, attack)); o.start(t); o.stop(t + dur + 0.05);
+}
+function noise(freq, dur, vol, type = 'lowpass', pan = 0) {
+  if (!audio.ctx) return;
+  const s = audio.ctx.createBufferSource(), f = audio.ctx.createBiquadFilter(), t = audio.ctx.currentTime;
+  s.buffer = audio.noise; f.type = type; f.frequency.value = freq;
+  s.connect(f).connect(envGain(vol, dur, pan)); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+}
+const sfx = {
+  step: v => noise(rand(350, 550), 0.14, v),
+  thud: (v, pan) => { noise(180, 0.25, v * 0.9, 'lowpass', pan); tone('sine', 75, 35, 0.22, v * 0.6, pan); },
+  door: v => { tone('sawtooth', 190, 85, 0.75, 0.07 * v, 0, 0.1); tone('square', 310, 240, 0.5, 0.025 * v, 0, 0.1); noise(500, 0.35, 0.3 * v); },
+  click: () => noise(2200, 0.07, 0.35, 'highpass'),
+  pickup: () => { tone('sine', 520, 540, 0.15, 0.18); tone('sine', 780, 820, 0.35, 0.12); },
+  stinger: () => { [233, 247, 466, 740].forEach(f => tone('sawtooth', f, f * 0.82, 1.3, 0.09)); noise(1500, 0.5, 0.35, 'bandpass'); },
+  scream: () => { [520, 557, 910].forEach(f => tone('sawtooth', f * 1.6, f * 0.45, 1.4, 0.2)); noise(1800, 1.3, 0.8, 'bandpass'); },
+  bang: () => { noise(300, 0.7, 0.8); tone('sine', 90, 30, 0.6, 0.6); },
+  whisper: () => { noise(2600, 1.1, 0.12, 'bandpass', rand(-1, 1)); tone('sine', 660, 430, 1.4, 0.03, rand(-1, 1), 0.4); },
+  generator: () => {
+    if (!audio.ctx) return;
+    stopGenerator();
+    const g = audio.ctx.createGain(); g.gain.value = 0.045; g.connect(audio.master);
+    const list = [55, 57, 110].map(f => { const o = audio.ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = f; o.connect(g); o.start(); return o; });
+    audio.gen = { g, list };
+    noise(600, 1.5, 0.6);
+  }
+};
+function stopGenerator() {
+  if (!audio.gen) return;
+  audio.gen.list.forEach(o => o.stop()); audio.gen.g.disconnect(); audio.gen = null;
+}
+function updateAudio(dt) {
+  if (!audio.ctx) return;
+  const d = Math.hypot(player.x - monster.x, player.z - monster.z);
+  const chase = monster.state === 'chase' || monster.state === 'locker';
+  const tension = chase ? 1 : clamp(1 - d / 13, 0, 1);
+  audio.drone.gain.setTargetAtTime(chase ? 0.045 : tension * 0.014, audio.ctx.currentTime, 0.4);
+  audio.heart -= dt;
+  if (tension > 0.15 && audio.heart <= 0) {
+    audio.heart = 1.15 - tension * 0.7;
+    tone('sine', 68, 40, 0.16, 0.5 * tension);
+    later(0.17, () => tone('sine', 58, 36, 0.14, 0.35 * tension));
+  }
+  if (audio.gen) audio.gen.g.gain.value = 0.012 + 0.08 * clamp(1 - Math.hypot(player.x - genPos.x, player.z - genPos.z) / 22, 0, 1);
+  audio.creepy -= dt;
+  if (audio.creepy <= 0) {
+    audio.creepy = rand(14, 30);
+    if (Math.random() < 0.55) sfx.whisper(); else { noise(160, 0.8, 0.35, 'lowpass', rand(-1, 1)); }
+  }
+}
+
+/* ---------- OYUN DURUMU ---------- */
+const player = { x: 0, z: 0, yaw: 0, pitch: 0, crouch: false, height: 1.65, battery: 100, flash: true, stamina: 100, tired: false, hidden: null, bob: 0 };
+const game = { state: 'menu', time: 0, carried: 0, inserted: 0, power: false, key: false, blackout: 0, scareDone: false, catchT: 0, pausedAt: 0 };
+const input = { keys: {}, jx: 0, jy: 0, run: false };
+let timers = [], toastTime = 0, flashAmount = 0, current = null;
+function later(t, fn) { timers.push({ t, fn }); }
+function flash(a) { flashAmount = a; }
+function toast(text, seconds = 3) { $('toast').textContent = text; toastTime = seconds; $('toast').style.opacity = 1; }
+function flashlightOn() { return player.flash && player.battery > 0 && !player.hidden; }
+
+function hud() {
+  const total = game.carried + game.inserted;
+  let goal = 'Sigortaları bul';
+  if (total === 3 && game.inserted < 3) goal = 'Sigortaları jeneratöre tak';
+  if (game.inserted === 3) goal = 'Jeneratörü çalıştır';
+  if (game.power) goal = 'Bankodan anahtarı al';
+  if (game.key) goal = 'Güney çıkışından kaç!';
+  $('objective').innerHTML = `<b>AMAÇ:</b> ${goal}<br>Sigorta: ${total}/3 · Takılı: ${game.inserted}<br>Jeneratör: ${game.power ? 'AÇIK' : 'KAPALI'} · Anahtar: ${game.key ? 'VAR' : 'YOK'}`;
+}
+function reset() {
+  Object.assign(player, { x: wc(2), z: wc(15), yaw: -Math.PI / 2, pitch: 0, crouch: false, height: 1.65, battery: 100, flash: true, stamina: 100, tired: false, bob: 0 });
+  if (player.hidden) player.hidden.g.visible = true;
+  player.hidden = null;
+  Object.assign(game, { time: 0, carried: 0, inserted: 0, power: false, key: false, blackout: 0, scareDone: false, catchT: 0 });
+  Object.assign(monster, { x: wc(21), z: wc(9), heading: -Math.PI / 2, state: 'patrol', path: [], repath: 0, suspicion: 0, lastSeen: null, seeing: false, seenAgo: 99, wait: 3, searchT: 0, locker: null, stride: 0 });
+  timers = []; flashAmount = 0; current = null;
+  doors.forEach(d => { d.open = false; d.angle = 0; d.pivot.rotation.y = 0; });
+  const spots = [...fuseSpots].sort(() => Math.random() - 0.5);
+  fuses.forEach((f, i) => {
+    f.taken = false; f.g.visible = true;
+    f.g.position.set(spots[i].x, 0.93, spots[i].z);
+    f.it.x = spots[i].x; f.it.z = spots[i].z;
+  });
+  batteries.forEach(b => { b.taken = false; b.g.visible = true; });
+  keyMesh.visible = true; keyGlass.visible = true;
+  cabinetLamp.color.set(0xff2222);
+  genLamps.forEach(m => m.color.set(0x440000));
+  scareLight.intensity = 0;
+  audio.heart = 0; audio.creepy = 12;
+  stopGenerator();
+  releaseInput();
+  $('lockerView').classList.add('hidden');
+  $('bCrouch').classList.remove('on');
+  animateMonster(0, 0);
+  hud();
+}
+function releaseInput() {
+  input.keys = {}; input.jx = input.jy = 0; input.run = false; joyId = null; lookId = null;
+  $('stick').style.transform = '';
+  $('bRun').classList.remove('on');
+}
+function show(id) {
+  for (const s of ['menu', 'help', 'pause', 'win', 'lose']) $(s).classList.toggle('hidden', s !== id);
+  const playing = game.state === 'playing';
+  $('hud').classList.toggle('hidden', !playing);
+  $('touch').classList.toggle('hidden', !(playing && isTouch));
+}
+function lockPointer() {
+  if (isTouch || !canvas.requestPointerLock || document.pointerLockElement === canvas) return;
+  try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (e) {}
+}
+function start() {
+  initAudio(); reset();
+  game.state = 'playing'; show(null); lockPointer();
+  toast(isTouch ? 'Sol: yürü · Sağ: bak · Masadaki notu oku.' : 'WASD: yürü · E: etkileşim · F: fener · Masadaki notu oku.', 6);
+}
+function pause() {
+  if (game.state !== 'playing') return;
+  game.state = 'paused'; game.pausedAt = performance.now(); releaseInput(); show('pause');
+  if (document.pointerLockElement) document.exitPointerLock();
+  if (audio.ctx) audio.ctx.suspend().catch(() => {});
+}
+function resume() {
+  if (game.state !== 'paused') return;
+  game.state = 'playing'; show(null); initAudio(); lockPointer();
+}
+function toMenu() {
+  reset(); game.state = 'menu'; show('menu');
+  if (audio.ctx) audio.ctx.suspend().catch(() => {});
+}
+function end(state, screen) {
+  game.state = state; releaseInput(); show(screen);
+  if (document.pointerLockElement) document.exitPointerLock();
+  stopGenerator();
+  later(2, () => { if (audio.ctx && game.state === state) audio.ctx.suspend().catch(() => {}); });
+}
+function win() {
+  const s = Math.floor(game.time);
+  $('winTime').textContent = `Süre: ${Math.floor(s / 60)} dk ${s % 60} sn`;
+  sfx.door(1); sfx.pickup(); timers = []; end('won', 'win');
+}
+function caught() {
+  if (game.state !== 'playing') return;
+  if (player.hidden) { player.hidden.g.visible = true; player.x = player.hidden.fx; player.z = player.hidden.fz; player.hidden = null; }
+  $('lockerView').classList.add('hidden');
+  game.state = 'caught'; game.catchT = 1.5; timers = []; releaseInput(); show(null);
+  sfx.scream(); flash(0.6);
+  monster.x = player.x - Math.sin(player.yaw) * 1.05;
+  monster.z = player.z - Math.cos(player.yaw) * 1.05;
+  monster.heading = player.yaw; monster.state = 'chase';
+  player.pitch = 0.3; player.height = 1.65;
+  scareLight.position.set(player.x - Math.sin(player.yaw) * 0.35, 1.5, player.z - Math.cos(player.yaw) * 0.35);
+  scareLight.intensity = 5;
+}
+function hide(locker) {
+  const saw = monster.state === 'chase' && monster.seenAgo < 0.5;
+  player.hidden = locker; locker.g.visible = false;
+  player.yaw = locker.yaw; player.pitch = 0;
+  releaseInput(); sfx.door(0.5);
+  $('lockerView').classList.remove('hidden');
+  monster.suspicion = 0;
+  if (saw) {
+    monster.state = 'locker'; monster.locker = locker; monster.path = findPath(locker.fx, locker.fz);
+    toast('Girdiğini gördü…', 2);
+  } else {
+    if (monster.state === 'chase') { monster.state = 'search'; monster.searchT = 8; monster.path = findPath(locker.fx + rand(-4, 4), locker.fz); }
+    toast('Sessiz ol.', 2);
+  }
+}
+function unhide() {
+  const l = player.hidden;
+  l.g.visible = true; player.hidden = null; player.x = l.fx; player.z = l.fz;
+  $('lockerView').classList.add('hidden'); sfx.door(0.5);
+}
+function scareBlackout() {
+  if (game.scareDone) return;
+  game.scareDone = true; game.blackout = 1.8;
+  sfx.bang(); flash(0.3);
+  later(0.9, () => { sfx.stinger(); toast('Arkanda bir nefes…', 2.5); });
+}
+function interact() {
+  if (game.state !== 'playing') return;
+  if (player.hidden) return unhide();
+  if (current) { current.use(); current = null; }
+}
+function toggleFlash() {
+  if (game.state !== 'playing') return;
+  if (player.battery <= 0) return toast('Pil bitti. Batarya bul.');
+  player.flash = !player.flash; sfx.click();
+}
+function toggleCrouch() {
+  if (game.state !== 'playing' || player.hidden) return;
+  player.crouch = !player.crouch;
+  $('bCrouch').classList.toggle('on', player.crouch);
+}
+
+/* ---------- KONTROLLER ---------- */
+let joyId = null, lookId = null, lookX = 0, lookY = 0;
+function look(dx, dy, scale) {
+  if (game.state !== 'playing') return;
+  const s = scale * settings.sens / 100;
+  player.yaw -= dx * s;
+  player.pitch = clamp(player.pitch - dy * s, -1.25, 1.25);
+  if (player.hidden) {
+    const base = player.hidden.yaw;
+    player.yaw = base + clamp(Math.atan2(Math.sin(player.yaw - base), Math.cos(player.yaw - base)), -0.7, 0.7);
+    player.pitch = clamp(player.pitch, -0.3, 0.3);
+  }
+}
+addEventListener('keydown', e => {
+  if (e.code === 'Escape') {
+    if (game.state === 'playing') pause();
+    else if (game.state === 'paused' && performance.now() - game.pausedAt > 400) resume();
+    return;
+  }
+  if (game.state !== 'playing') return;
+  if (['KeyW','KeyA','KeyS','KeyD','KeyE','KeyF','KeyC','ShiftLeft','ShiftRight'].includes(e.code)) e.preventDefault();
+  input.keys[e.code] = true;
+  if (e.repeat) return;
+  if (e.code === 'KeyE') interact();
+  if (e.code === 'KeyF') toggleFlash();
+  if (e.code === 'KeyC') toggleCrouch();
+});
+addEventListener('keyup', e => { input.keys[e.code] = false; });
+document.addEventListener('mousemove', e => {
+  if (document.pointerLockElement === canvas) look(e.movementX, e.movementY, 0.0022);
+});
+let wasLocked = false;
+document.addEventListener('pointerlockchange', () => {
+  const locked = document.pointerLockElement === canvas;
+  if (wasLocked && !locked) pause();
+  wasLocked = locked;
+});
+function enableTouch() {
+  if (isTouch) return;
+  isTouch = true;
+  if (game.state === 'playing') $('touch').classList.remove('hidden');
+}
+addEventListener('pointerdown', e => { if (e.pointerType === 'touch') enableTouch(); }, true);
+canvas.addEventListener('pointerdown', e => {
+  if (game.state !== 'playing') return;
+  if (e.pointerType === 'mouse') lockPointer();
+  if (lookId === null && (e.pointerType === 'mouse' || e.clientX > innerWidth * 0.35)) {
+    lookId = e.pointerId; lookX = e.clientX; lookY = e.clientY;
+  }
+});
+addEventListener('pointermove', e => {
+  if (e.pointerId === lookId) {
+    if (document.pointerLockElement !== canvas) look(e.clientX - lookX, e.clientY - lookY, e.pointerType === 'mouse' ? 0.004 : 0.0055);
+    lookX = e.clientX; lookY = e.clientY;
+  }
+  if (e.pointerId === joyId) moveStick(e);
+});
+function pointerEnd(e) {
+  if (e.pointerId === lookId) lookId = null;
+  if (e.pointerId === joyId) { joyId = null; input.jx = input.jy = 0; $('stick').style.transform = ''; }
+}
+addEventListener('pointerup', pointerEnd);
+addEventListener('pointercancel', pointerEnd);
+function moveStick(e) {
+  const r = $('joy').getBoundingClientRect();
+  let x = (e.clientX - r.left - r.width / 2) / 48, y = (e.clientY - r.top - r.height / 2) / 48;
+  const l = Math.hypot(x, y);
+  if (l > 1) { x /= l; y /= l; }
+  input.jx = x; input.jy = y;
+  $('stick').style.transform = `translate(${x * 40}px,${y * 40}px)`;
+}
+$('joy').addEventListener('pointerdown', e => { e.preventDefault(); joyId = e.pointerId; moveStick(e); });
+function tap(id, fn) { $(id).addEventListener('pointerdown', e => { e.preventDefault(); fn(); }); }
+tap('bUse', interact);
+tap('bFlash', toggleFlash);
+tap('bCrouch', toggleCrouch);
+tap('bRun', () => {
+  input.run = !input.run;
+  if (input.run) { player.crouch = false; $('bCrouch').classList.remove('on'); }
+  $('bRun').classList.toggle('on', input.run);
+});
+addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('blur', () => { releaseInput(); pause(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+$('pauseBtn').addEventListener('click', pause);
+$('startBtn').addEventListener('click', start);
+$('resumeBtn').addEventListener('click', resume);
+$('helpBtn').addEventListener('click', () => show('help'));
+$('backBtn').addEventListener('click', () => show('menu'));
+document.querySelectorAll('.restart').forEach(b => b.addEventListener('click', start));
+document.querySelectorAll('.toMenu').forEach(b => b.addEventListener('click', toMenu));
+for (const key of ['vol', 'sens']) {
+  const all = document.querySelectorAll('.' + key);
+  all.forEach(el => {
+    el.value = settings[key];
+    el.addEventListener('input', () => {
+      settings[key] = Number(el.value);
+      all.forEach(o => { o.value = el.value; });
+      setVolume();
+      try { localStorage.setItem('sonVardiya', JSON.stringify(settings)); } catch (e) {}
+    });
+  });
+}
+
+/* ---------- GÜNCELLEME ---------- */
+function blocked(x, z) {
+  const r = 0.3;
+  for (let cz = cellOf(z - r); cz <= cellOf(z + r); cz++)
+    for (let cx = cellOf(x - r); cx <= cellOf(x + r); cx++) if (solid(cx, cz)) return true;
+  return colliders.some(c => (!c.active || c.active()) && overlaps(c, x, z, r));
+}
+function updatePlayer(dt) {
+  const k = input.keys;
+  let mx = (k.KeyD ? 1 : 0) - (k.KeyA ? 1 : 0) + input.jx;
+  let mz = (k.KeyS ? 1 : 0) - (k.KeyW ? 1 : 0) + input.jy;
+  const len = Math.hypot(mx, mz);
+  if (len > 1) { mx /= len; mz /= len; }
+  const moving = !player.hidden && len > 0.12;
+  const wantsRun = k.ShiftLeft || k.ShiftRight || input.run;
+  if (wantsRun && moving && player.crouch) toggleCrouch();
+  const running = moving && wantsRun && !player.tired;
+  player.stamina = clamp(player.stamina + (running ? -17 : 12) * dt, 0, 100);
+  if (player.stamina <= 0) player.tired = true;
+  if (player.stamina > 30) player.tired = false;
+  if (moving) {
+    const speed = player.crouch ? 1.4 : running ? 4.5 : 2.6;
+    const sin = Math.sin(player.yaw), cos = Math.cos(player.yaw);
+    const dx = (mx * cos + mz * sin) * speed * dt, dz = (-mx * sin + mz * cos) * speed * dt;
+    const ox = player.x, oz = player.z;
+    if (!blocked(player.x + dx, player.z)) player.x += dx;
+    if (!blocked(player.x, player.z + dz)) player.z += dz;
+    const moved = Math.hypot(player.x - ox, player.z - oz);
+    const before = Math.floor(player.bob / Math.PI);
+    player.bob += moved * (running ? 2.1 : 2.4);
+    if (Math.floor(player.bob / Math.PI) !== before) {
+      sfx.step(player.crouch ? 0.08 : running ? 0.55 : 0.24);
+      hearNoise(player.x, player.z, player.crouch ? 1.5 : running ? 13 : 5);
+    }
+  }
+  player.height += ((player.crouch ? 1.0 : 1.65) - player.height) * Math.min(1, dt * 10);
+
+  if (flashlightOn()) {
+    player.battery = Math.max(0, player.battery - dt * 0.55);
+    if (player.battery === 0) toast('Fenerin pili bitti!');
+  }
+  $('batBar').style.width = player.battery + '%';
+  $('batBar').style.background = player.battery < 25 ? '#d8483c' : '#d9c56a';
+  $('batText').textContent = `PİL ${Math.ceil(player.battery)}%${player.flash ? '' : ' (KAPALI)'}`;
+  $('stamBar').style.width = player.stamina + '%';
+}
+function updatePrompt() {
+  let best = null, score = 99;
+  const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+  if (!player.hidden) for (const it of interactables) {
+    if (it.enabled && !it.enabled()) continue;
+    const dx = it.x - player.x, dz = it.z - player.z, d = Math.hypot(dx, dz);
+    if (d > it.range) continue;
+    const dot = (dx * fx + dz * fz) / (d || 1);
+    if (dot < 0.6 && d > 0.45) continue;
+    if (!it.door && !lineOfSight(player.x, player.z, it.x, it.z)) continue;
+    const s = d + (1 - dot) * 3 + (it.door ? 0.35 : 0);
+    if (s < score) { score = s; best = it; }
+  }
+  current = best;
+  const text = player.hidden ? 'Dolaptan çık' : best ? best.text() : '';
+  $('prompt').classList.toggle('hidden', !text);
+  if (text) $('prompt').textContent = (isTouch ? '✋ ' : '[E] ') + text;
+}
+let lampTimer = 0;
+function updateLights(dt, t) {
+  lampTimer -= dt;
+  for (const l of lamps) {
+    let level = l.type === 2 ? (game.power ? 1 : 0) : 1;
+    if (l.type === 1) {
+      const n = Math.sin(t * 13 + l.phase) + Math.sin(t * 31 + l.phase * 2) + Math.sin(t * 2.3 + l.phase);
+      level = n > 1.1 ? 0.08 : n < -1.8 ? 0.35 : 1;
+    }
+    if (!game.power) level *= 0.7;
+    if (game.blackout > 0) level = 0;
+    l.level = level;
+    l.mat.color.setRGB(0.04 + level * 0.75, 0.04 + level * 0.82, 0.03 + level * 0.62);
+  }
+  if (lampTimer <= 0) {
+    lampTimer = 0.25;
+    const sorted = [...lamps].sort((a, b) => Math.hypot(a.x - camera.position.x, a.z - camera.position.z) - Math.hypot(b.x - camera.position.x, b.z - camera.position.z));
+    pool.forEach((p, i) => { p.lamp = sorted[i]; p.l.position.set(sorted[i].x, WALL_H - 0.35, sorted[i].z); });
+  }
+  pool.forEach(p => { p.l.intensity = p.lamp ? p.lamp.level * 8 : 0; });
+  let power = flashlightOn() ? 28 : 0;
+  if (player.battery < 18 && Math.random() < 0.08) power *= 0.2;
+  if (game.blackout > 0 && Math.random() < 0.6) power *= 0.1;
+  flashlight.intensity = game.state === 'menu' ? 14 : power;
+}
+
+let last = performance.now(), clockT = 0, slow = 0, frames = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const raw = (now - last) / 1000;
+  const dt = Math.min(raw, 0.05);
+  last = now;
+  if (game.state === 'paused') { renderer.render(scene, camera); return; }
+  clockT += dt;
+  timers.forEach(t => { t.t -= dt; });
+  const due = timers.filter(t => t.t <= 0);
+  timers = timers.filter(t => t.t > 0);
+  due.forEach(t => t.fn());
+
+  if (game.state === 'playing') {
+    game.time += dt;
+    game.blackout = Math.max(0, game.blackout - dt);
+    updatePlayer(dt);
+    updateMonster(dt);
+    if (game.state === 'playing') { updatePrompt(); updateAudio(dt); }
+    if (frames < 240) {
+      frames++; if (raw > 0.033) slow++;
+      if (frames === 240) {
+        if (slow > 100 && pixelRatio > 0.75) { pixelRatio = Math.max(0.75, pixelRatio - 0.3); resize(); }
+        frames = slow = 0;
+      }
+    }
+  } else if (game.state === 'caught') {
+    game.catchT -= dt;
+    animateMonster(dt, 0.5);
+    parts.jaw.rotation.x = 0.9;
+    if (game.catchT <= 0) { scareLight.intensity = 0; end('over', 'lose'); }
+  }
+  doors.forEach(d => {
+    d.angle += ((d.open ? Math.PI / 2 : 0) - d.angle) * Math.min(1, dt * 5);
+    d.pivot.rotation.y = d.angle;
+  });
+
+  if (game.state === 'menu') {
+    camera.position.set(wc(6), 1.7, wc(9) + 1.2);
+    camera.rotation.set(-0.05, -Math.PI / 2 + Math.sin(clockT * 0.15) * 0.25, 0);
+  } else if (player.hidden) {
+    camera.position.set(player.hidden.x, 1.55, player.hidden.z);
+    camera.rotation.set(player.pitch, player.yaw, 0);
+  } else {
+    const bob = Math.sin(player.bob * 2) * 0.028 + Math.sin(clockT * 1.7) * 0.008;
+    const shake = game.state === 'caught' ? 0.045 : 0;
+    camera.position.set(player.x, player.height + bob, player.z);
+    camera.rotation.set(player.pitch + rand(-shake, shake), player.yaw + rand(-shake, shake), Math.sin(player.bob) * 0.008);
+  }
+  updateLights(dt, clockT);
+  [...fuses, ...batteries].forEach((it, i) => { if (it.g.visible) it.g.rotation.y = Math.sin(clockT + i) * 0.5; });
+
+  flashAmount = Math.max(0, flashAmount - dt * 0.9);
+  $('flash').style.opacity = flashAmount;
+  const chasing = game.state === 'playing' && (monster.state === 'chase' || monster.state === 'locker');
+  $('danger').style.opacity = chasing ? 0.6 + Math.sin(clockT * 7) * 0.25 : 0;
+  if (toastTime > 0) { toastTime -= dt; if (toastTime <= 0) $('toast').style.opacity = 0; }
+  renderer.render(scene, camera);
+}
+
+reset();
+$('shortHelp').textContent = isTouch ? 'Sol joystick: hareket · Sağda sürükle: bakış · Kulaklık önerilir.' : 'WASD: hareket · Fare: bakış · E / F / Shift / C · Kulaklık önerilir.';
+$('startBtn').textContent = 'VARDİYAYA BAŞLA';
+$('startBtn').disabled = false;
+requestAnimationFrame(frame);
+
+/* ===== ONLINE + HİKÂYE + GÖRSEL EKLENTİ ===== */
+const net = { on:false, host:false, peer:null, conns:new Map(), link:null, id:'host', name:'', others:{}, snap:null, target:null, relay:false, clock:0 };
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+.screen input[type=text]{display:block;width:min(280px,100%);margin:8px auto;padding:11px;font:16px monospace;text-align:center;background:#111;color:#eee;border:1px solid #654;user-select:text;-webkit-user-select:text}
+#story{position:fixed;left:50%;top:38%;transform:translateX(-50%);width:min(560px,90vw);text-align:center;font-size:clamp(13px,3.2vmin,17px);line-height:1.6;color:#e8d9b5;background:rgba(0,0,0,.65);padding:12px;pointer-events:none;z-index:5}
+#grain{position:fixed;inset:-100px;pointer-events:none;opacity:.07;animation:gr .4s steps(4) infinite}
+@keyframes gr{25%{transform:translate(40px,-60px)}50%{transform:translate(-70px,30px)}75%{transform:translate(20px,70px)}}
+</style>`);
+document.body.insertAdjacentHTML('beforeend', `<div id="story" class="hidden"></div>
+<div id="lobby" class="screen hidden"><div class="panel"><h2>ONLINE VARDİYA</h2>
+<input type="text" id="nick" maxlength="12" placeholder="Adın">
+<div id="joinArea"><button id="hostBtn">ODA KUR</button><input type="text" id="code" maxlength="5" placeholder="ODA KODU"><button id="joinBtn">ODAYA KATIL</button></div>
+<p id="lobbyInfo"></p><p id="roster"></p>
+<button id="goBtn" class="hidden">HERKESİ BAŞLAT</button><button id="leaveBtn">GERİ</button></div></div>`);
+$('helpBtn').insertAdjacentHTML('beforebegin', '<button id="onlineBtn">ONLINE OYNA</button>');
+{
+  const g = canvasTex(160, 160, c => { for (let x=0;x<160;x+=2) for (let y=0;y<160;y+=2) { const v=Math.random()*255|0; c.fillStyle=`rgb(${v},${v},${v})`; c.fillRect(x,y,2,2); } });
+  $('vignette').insertAdjacentHTML('afterend', '<div id="grain"></div>');
+  $('grain').style.backgroundImage = `url(${g.image.toDataURL()})`;
+}
+for (const z of [-0.8, -0.55]) cyl(0.07, 0.07, 23*C, M.metal, 12.5*C, 3.02, wc(9)+z, scene).rotation.z = Math.PI/2;
+for (const x of [6, 18]) cyl(0.09, 0.09, 19*C, M.dark, wc(x)+0.8, 3.0, 10.5*C, scene).rotation.x = Math.PI/2;
+for (const [x,z] of [[8,4],[16,5],[21,13],[22,18]]) {
+  cyl(0.02,0.02,1.8,M.metal,wc(x),0.9,wc(z),scene); box(0.4,0.04,0.04,M.metal,wc(x),1.8,wc(z));
+  box(0.14,0.25,0.06,M.glass,wc(x)+0.18,1.62,wc(z));
+}
+const dustPos = new Float32Array(900).map(() => rand(-4, 4));
+const dustGeo = new THREE.BufferGeometry();
+dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
+const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ color:0xbbaa88, size:0.012, transparent:true, opacity:0.5 }));
+dust.frustumCulled = false; scene.add(dust);
+
+/* Hikâye */
+const STORY = [
+  '03:17. Hemşire Nermin\'in son kaydı: "Hasta 317 yatağında değil. Kapılar içeriden kilitlendi."',
+  'Sigortanın altında bir not: "Dr. Selim ona uyumamayı öğretti. 40 gece. 41. gece artık insan değildi."',
+  'Dosya 317: "Karanlıkta duyuyor. Işığı görüyor. Hâlâ kendi adını arıyor."',
+  'Hoparlör cızırdıyor: "Gece görevlisi... sen de imzaladın. Onu buraya sen getirdin."',
+  'Anahtarlıkta senin adın yazıyor. Vardiyan hiç bitmemişti. Bu kez kapıdan çık ve arkana bakma.'
+];
+let shownStage = -1, storyTime = 0;
+
+/* Ağ yardımcıları */
+const send = d => { if (net.link && net.link.open) net.link.send(d); };
+const cast = d => net.conns.forEach(c => { if (c.conn.open) c.conn.send(d); });
+const isClient = () => net.on && !net.host;
+
+const oReset = reset;
+reset = function () { oReset(); player.down = false; shownStage = -1; storyTime = 0; $('story').classList.add('hidden'); net.snap = null; net.target = null; net.conns.forEach(c => { c.down = false; c.rev = 0; c.data = null; }); net.selfRev = 0; };
+const oShow = show;
+show = function (id) { oShow(id); $('lobby').classList.toggle('hidden', id !== 'lobby'); };
+const oToast = toast;
+toast = function (t, s) { oToast(t, s); if (net.host && net.relay) cast({ t:'msg', text:t }); };
+const oPause = pause;
+pause = function () {
+  if (!net.on) return oPause();
+  if (game.state !== 'playing') return;
+  releaseInput(); show('pause'); if (document.pointerLockElement) document.exitPointerLock();
+};
+function rebind(el, fn) { const n = el.cloneNode(true); el.replaceWith(n); n.addEventListener('click', fn); }
+rebind($('pauseBtn'), () => pause());
+rebind($('resumeBtn'), () => { if (!net.on) return resume(); show(null); lockPointer(); });
+document.querySelectorAll('.restart').forEach(b => rebind(b, () => {
+  if (!net.on) start(); else if (net.host) netStart(); else b.textContent = 'ODA SAHİBİ BAŞLATMALI';
+}));
+document.querySelectorAll('.toMenu').forEach(b => rebind(b, () => net.on ? location.reload() : toMenu()));
+
+/* Etkileşimler */
+const LOCAL = ['Dolaba saklan', 'Bataryayı al', 'Vardiya notunu oku'];
+const shared = interactables.map(it => it.use);
+interactables.forEach((it, i) => {
+  const local = LOCAL.includes(it.text());
+  it.use = () => {
+    if (player.down) return;
+    if (!net.on) return shared[i]();
+    if (local) {
+      shared[i]();
+      const b = batterySpots.findIndex(s => s[0] === it.x && s[2] === it.z);
+      if (b >= 0 && batteries[b].taken && !net.host) send({ t:'bat', b });
+    } else if (net.host) runShared(i);
+    else send({ t:'use', i });
+  };
+});
+function runShared(i) {
+  const it = interactables[i];
+  if (!it || (it.enabled && !it.enabled())) return;
+  net.relay = true; shared[i](); net.relay = false;
+}
+const oNoise = hearNoise;
+hearNoise = function (x, z, r) { if (isClient()) send({ t:'noise', x, z, r }); else oNoise(x, z, r); };
+const oScare = scareBlackout;
+scareBlackout = function () { if (net.host) cast({ t:'scare' }); oScare(); };
+const oWin = win;
+win = function () { if (net.host) cast({ t:'end', win:true }); oWin(); };
+const oPlayer = updatePlayer;
+updatePlayer = function (dt) {
+  if (player.down) { player.height += (0.45 - player.height) * Math.min(1, dt*5); return; }
+  oPlayer(dt);
+};
+
+/* Yaratık: oda sahibi hesaplar */
+const myData = () => ({ x:player.x, z:player.z, yaw:player.yaw, crouch:player.crouch, h:lockers.indexOf(player.hidden), flash:flashlightOn() });
+function everyone() {
+  const list = [{ id:'host', name:net.name, down:player.down, ...myData() }];
+  net.conns.forEach((c, id) => { if (c.data) list.push({ ...c.data, id, name:c.name, down:c.down }); });
+  return list;
+}
+function setDown(id) {
+  if (id === 'host') { player.down = true; if (player.hidden) unhide(); sfx.scream(); flash(0.7); }
+  else { const c = net.conns.get(id); if (!c) return; c.down = true; c.conn.send({ t:'down' }); }
+  Object.assign(monster, { state:'patrol', path:[], wait:5, suspicion:0, lastSeen:null });
+}
+const oCaught = caught;
+caught = function () { if (!net.on) oCaught(); else if (net.host) setDown(net.target); };
+const oMonster = updateMonster;
+updateMonster = function (dt) {
+  if (!net.on) return oMonster(dt);
+  const stride = monster.stride;
+  if (net.host) {
+    const alive = everyone().filter(p => !p.down);
+    if (!alive.length) return;
+    const score = p => Math.hypot(p.x-monster.x, p.z-monster.z) + (p.h >= 0 ? 30 : 0) - (p.id === net.target ? 3 : 0);
+    let t = alive.find(p => p.id === net.target);
+    if (!t || monster.state !== 'locker') t = alive.sort((a,b) => score(a)-score(b))[0];
+    if (t.id !== net.target) { monster.suspicion = 0; net.target = t.id; net.wasHidden = t.h; }
+    if (t.h >= 0 && net.wasHidden < 0) {
+      if (monster.state === 'chase' && monster.seenAgo < 0.5) { monster.state = 'locker'; monster.locker = lockers[t.h]; monster.path = findPath(lockers[t.h].fx, lockers[t.h].fz); }
+      else if (monster.state === 'chase') { monster.state = 'search'; monster.searchT = 8; }
+    }
+    net.wasHidden = t.h;
+    const keep = { x:player.x, z:player.z, yaw:player.yaw, crouch:player.crouch, hidden:player.hidden, flash:player.flash, battery:player.battery };
+    const fx = [sfx.thud, sfx.stinger, toast, flash, monster.state];
+    sfx.thud = () => {};
+    if (t.id !== 'host') {
+      Object.assign(player, { x:t.x, z:t.z, yaw:t.yaw, crouch:t.crouch, hidden:t.h >= 0 ? lockers[t.h] : null, flash:t.flash, battery:t.flash ? 100 : 0 });
+      sfx.stinger = () => {}; toast = () => {}; flash = () => {};
+    }
+    oMonster(dt);
+    [sfx.thud, sfx.stinger, toast, flash] = fx;
+    if (t.id !== 'host') {
+      Object.assign(player, keep);
+      if (fx[4] !== 'chase' && monster.state === 'chase') net.conns.get(t.id)?.conn.send({ t:'seen' });
+    }
+  } else if (net.snap) {
+    const [x, z, h, state] = net.snap.m, k = Math.min(1, dt*12);
+    const move = Math.hypot(x-monster.x, z-monster.z) * k;
+    monster.x += (x-monster.x)*k; monster.z += (z-monster.z)*k; monster.heading = h; monster.state = state;
+    animateMonster(dt, move/Math.max(dt, 0.001));
+    monster.stride += move;
+  }
+  const d = Math.hypot(player.x-monster.x, player.z-monster.z);
+  if (monster.stride < stride || monster.stride > 1.1) {
+    if (monster.stride > 1.1) monster.stride = 0;
+    if (d < 18) sfx.thud(Math.pow(1-d/18, 1.5), 0);
+  }
+};
+
+/* Diğer oyuncuların modelleri */
+function makeAvatar(name) {
+  const g = group(), color = new THREE.Color().setHSL(Math.random(), 0.45, 0.38);
+  const body = group(0, 0, 0, g), coat = std({ color });
+  mesh(new THREE.CapsuleGeometry(0.24, 0.75, 4, 8), coat, 0, 0.85, 0, body);
+  mesh(new THREE.SphereGeometry(0.18, 10, 8), M.cloth, 0, 1.55, 0, body);
+  const lamp = box(0.08, 0.08, 0.2, new THREE.MeshBasicMaterial({ color:0xfff0bb }), 0.22, 1.05, -0.27, body, false);
+  const tag = canvasTex(256, 64, c => { c.fillStyle='#000a'; c.fillRect(0,0,256,64); c.fillStyle='#fff'; c.font='bold 32px monospace'; c.textAlign='center'; c.fillText(name, 128, 43); });
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map:tag }));
+  s.scale.set(0.8, 0.2, 1); s.position.y = 2; g.add(s);
+  return { g, body, lamp };
+}
+function syncAvatars(list) {
+  const seen = new Set();
+  for (const p of list) {
+    if (p.id === net.id) continue;
+    seen.add(p.id);
+    const a = net.others[p.id] || (net.others[p.id] = makeAvatar(p.name));
+    a.g.visible = p.h < 0;
+    if (a.g.position.lengthSq() === 0) a.g.position.set(p.x, 0, p.z);
+    a.g.position.lerp(new THREE.Vector3(p.x, 0, p.z), 0.3);
+    a.body.rotation.set(p.down ? -1.45 : 0, p.yaw, 0, 'YXZ');
+    a.body.position.y = p.down ? 0.25 : 0;
+    a.body.scale.y = p.crouch && !p.down ? 0.7 : 1;
+    a.lamp.visible = p.flash;
+  }
+  for (const id in net.others) if (!seen.has(id)) { scene.remove(net.others[id].g); delete net.others[id]; }
+}
+
+/* Dünya durumu */
+function snapshot() {
+  return { t:'s', p:everyone(), m:[monster.x, monster.z, monster.heading, monster.state],
+    g:[game.carried, game.inserted, game.power, game.key], d:doors.map(d => d.open), f:fuses.map(f => f.taken), b:batteries.map(b => b.taken) };
+}
+function applySnap(s) {
+  if (game.state !== 'playing') return;
+  net.snap = s;
+  const [carried, inserted, power, key] = s.g;
+  const changed = carried !== game.carried || inserted !== game.inserted || power !== game.power || key !== game.key;
+  if (power && !game.power) sfx.generator();
+  if (carried > game.carried || (key && !game.key)) sfx.pickup();
+  Object.assign(game, { carried, inserted, power, key });
+  genLamps.forEach((m, i) => m.color.set(i < inserted ? 0x33ff55 : 0x440000));
+  cabinetLamp.color.set(power ? 0x22ff55 : 0xff2222);
+  keyMesh.visible = keyGlass.visible = !key;
+  s.d.forEach((open, i) => { if (doors[i].open !== open) { doors[i].open = open; if (Math.hypot(doors[i].x-player.x, doors[i].z-player.z) < 14) sfx.door(0.7); } });
+  s.f.forEach((v, i) => { fuses[i].taken = v; fuses[i].g.visible = !v; });
+  s.b.forEach((v, i) => { if (v) { batteries[i].taken = true; batteries[i].g.visible = false; } });
+  const me = s.p.find(p => p.id === net.id);
+  if (me && player.down && !me.down && net.downAt < performance.now() - 800) { player.down = false; toast('Arkadaşın seni kaldırdı!'); }
+  if (changed) hud();
+}
+
+/* Lobi */
+function loadPeer() {
+  return window.Peer ? Promise.resolve() : new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = 'https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js';
+    s.onload = ok; s.onerror = no; document.head.appendChild(s);
+  });
+}
+const info = t => { $('lobbyInfo').textContent = t; };
+function roster(names) { $('roster').textContent = `Oyuncular (${names.length}/11): ${names.join(', ')}`; }
+function hostRoster() { const n = [net.name, ...[...net.conns.values()].map(c => c.name)]; roster(n); cast({ t:'roster', n }); }
+function netStart() {
+  start();
+  cast({ t:'start', fuses:fuses.map(f => [f.g.position.x, f.g.position.z]) });
+}
+async function openRoom(asHost) {
+  const code = asHost ? Math.random().toString(36).slice(2, 7).toUpperCase() : $('code').value.trim().toUpperCase();
+  if (!asHost && code.length !== 5) return info('5 haneli kodu yaz.');
+  net.name = $('nick').value.trim() || 'Görevli' + (Math.random()*99|0);
+  initAudio(); info('Bağlanıyor…'); $('joinArea').classList.add('hidden');
+  const fail = t => { info(t); $('joinArea').classList.remove('hidden'); net.peer?.destroy(); net.on = false; };
+  try { await loadPeer(); } catch (e) { return fail('Bağlantı kütüphanesi yüklenemedi.'); }
+  net.on = true; net.host = asHost;
+  net.peer = asHost ? new window.Peer('sv0317-' + code) : new window.Peer();
+  net.peer.on('error', () => { if (game.state !== 'playing') fail('Bağlanılamadı. Kodu ve interneti kontrol et.'); });
+  net.peer.on('open', () => {
+    if (asHost) { info('ODA KODU: ' + code); $('goBtn').classList.remove('hidden'); return hostRoster(); }
+    net.id = net.peer.id;
+    net.link = net.peer.connect('sv0317-' + code, { reliable:true });
+    net.link.on('open', () => { info('Odaya girdin. Oda sahibi bekleniyor…'); send({ t:'hi', name:net.name }); });
+    net.link.on('close', () => { alert('Oda bağlantısı koptu.'); location.reload(); });
+    net.link.on('data', onHostData);
+  });
+  if (asHost) net.peer.on('connection', conn => {
+    conn.on('data', m => onClientData(conn, m));
+    conn.on('close', () => { net.conns.delete(conn.peer); hostRoster(); });
+  });
+}
+function onClientData(conn, m) {
+  if (m.t === 'hi') {
+    if (net.conns.size >= 10 || game.state === 'playing') return conn.send({ t:'full' });
+    net.conns.set(conn.peer, { conn, name:String(m.name).slice(0, 12), down:false, rev:0, data:null });
+    return hostRoster();
+  }
+  const c = net.conns.get(conn.peer);
+  if (!c || game.state !== 'playing') return;
+  if (m.t === 'p') c.data = m.d;
+  if (m.t === 'use' && !c.down) runShared(m.i);
+  if (m.t === 'noise') oNoise(m.x, m.z, m.r);
+  if (m.t === 'bat' && batteries[m.b]) { batteries[m.b].taken = true; batteries[m.b].g.visible = false; }
+}
+function onHostData(m) {
+  if (m.t === 'full') { alert('Oda dolu ya da oyun başlamış.'); location.reload(); }
+  if (m.t === 'roster') roster(m.n);
+  if (m.t === 'start') {
+    start();
+    m.fuses.forEach(([x, z], i) => { fuses[i].g.position.set(x, 0.93, z); fuses[i].it.x = x; fuses[i].it.z = z; });
+  }
+  if (m.t === 's') applySnap(m);
+  if (m.t === 'msg') toast(m.text);
+  if (m.t === 'scare') oScare();
+  if (m.t === 'seen') { sfx.stinger(); flash(0.45); toast('SENİ GÖRDÜ!', 2); }
+  if (m.t === 'down') { if (player.hidden) unhide(); player.down = true; net.downAt = performance.now(); sfx.scream(); flash(0.7); toast('Yakalandın! Bir arkadaşın yanında 3 sn durmalı.', 6); }
+  if (m.t === 'end') { if (m.win) oWin(); else end('over', 'lose'); }
+}
+$('onlineBtn').addEventListener('click', () => show('lobby'));
+$('hostBtn').addEventListener('click', () => openRoom(true));
+$('joinBtn').addEventListener('click', () => openRoom(false));
+$('goBtn').addEventListener('click', netStart);
+$('leaveBtn').addEventListener('click', () => { if (net.on) location.reload(); else show('menu'); });
+
+let prevT = performance.now();
+(function extra(now) {
+  requestAnimationFrame(extra);
+  const dt = Math.min(0.05, Math.max(0, ((now || prevT) - prevT)/1000)); prevT = now || prevT;
+  dust.position.copy(camera.position);
+  dust.rotation.y += dt*0.03;
+  if (game.state !== 'playing') return;
+  const stage = game.key ? 4 : game.power ? 3 : game.inserted === 3 ? 2 : game.carried + game.inserted > 0 ? 1 : 0;
+  if (stage > shownStage) { shownStage = stage; storyTime = 8; $('story').textContent = STORY[stage]; $('story').classList.remove('hidden'); }
+  if (storyTime > 0 && (storyTime -= dt) <= 0) $('story').classList.add('hidden');
+  if (!net.on) return;
+  net.clock += dt;
+  const tick = net.clock > 0.08;
+  if (tick) net.clock = 0;
+  if (net.host) {
+    const list = everyone();
+    for (const p of list.filter(p => p.down)) {
+      const who = p.id === 'host' ? null : net.conns.get(p.id);
+      const near = list.some(o => !o.down && Math.hypot(o.x-p.x, o.z-p.z) < 1.6);
+      const rev = near ? ((who ? who.rev : net.selfRev) || 0) + dt : 0;
+      if (who) { who.rev = rev; if (rev > 3) { who.down = false; who.rev = 0; } }
+      else { net.selfRev = rev; if (rev > 3) { player.down = false; net.selfRev = 0; toast('Arkadaşın seni kaldırdı!'); } }
+    }
+    if (everyone().every(p => p.down)) { cast({ t:'end', win:false }); end('over', 'lose'); return; }
+    syncAvatars(list);
+    if (tick) cast(snapshot());
+  } else {
+    if (tick) send({ t:'p', d:myData() });
+    if (net.snap) syncAvatars(net.snap.p);
+  }
+})();
+</script>
+</body>
+</html>
