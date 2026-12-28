@@ -1635,3 +1635,189 @@ let prevT = performance.now();
 </script>
 </body>
 </html>
+<!-- ===== EVE DONUS + YATAK KABUSU + KARIYER YAMASI ===== -->
+<style>
+  #careerBadge{position:fixed;left:calc(10px + env(safe-area-inset-left));bottom:calc(10px + env(safe-area-inset-bottom));z-index:12;background:rgba(0,0,0,.72);border:1px solid #664;padding:6px 10px;font:11px/1.45 "Courier New",monospace;color:#e4d7b8;pointer-events:none}
+  #homeDream{position:fixed;inset:0;z-index:25;display:none;align-items:center;justify-content:center;padding:18px;background:radial-gradient(circle,#160b0b 0%,#030304 80%)}
+  #homeDream.show{display:flex}
+  #homeDream .box{width:min(460px,100%);background:#0d0e12;border:1px solid #7a2d28;padding:20px;text-align:center;font-family:"Courier New",monospace}
+  #homeDream h2{margin:0 0 8px;color:#d8c9a8;letter-spacing:2px}
+  #homeDream p{margin:0 0 14px;font-size:13px;line-height:1.55;color:#cbd5e1}
+  #homeDream button{display:block;width:100%;margin:8px 0 0;padding:12px;font:bold 13px "Courier New",monospace;letter-spacing:1.5px;color:#f1f5f9;background:#261313;border:1px solid #9b352e;cursor:pointer}
+  #homeDream button.sleep{background:#7f1d1d;border-color:#ef4444}
+  .dreamShake{animation:dreamShakeAnim .13s infinite}
+  @keyframes dreamShakeAnim{
+    0%{transform:translate(0,0) scale(1.03)}
+    25%{transform:translate(-9px,6px) scale(1.06)}
+    50%{transform:translate(8px,-7px) scale(1.05)}
+    75%{transform:translate(-7px,-6px) scale(1.07)}
+    100%{transform:translate(7px,5px) scale(1.04)}
+  }
+</style>
+
+<div id="careerBadge"></div>
+
+<div id="homeDream">
+  <div class="box">
+    <h2 id="hdTitle">EVE DONUS</h2>
+    <p id="hdText">Hastane kapisini ardindan kilitledin. Evde lambalar titriyor; yataga uzanirsan kabus baslayacak.</p>
+    <button id="hdSleep" class="sleep">YATAGA UZAN (KABUS)</button>
+    <button id="hdMenu">ANA MENU</button>
+  </div>
+</div>
+
+<script>
+(function () {
+  const KEY = 'son_vardiya_3d_kariyer_v1';
+  const base = { nightsDone: 0, nightmares: 0, catches: 0, bestSec: null };
+  let career = Object.assign({}, base);
+  try { Object.assign(career, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch (e) {}
+
+  function saveCareer() {
+    try { localStorage.setItem(KEY, JSON.stringify(career)); } catch (e) {}
+    renderBadge();
+  }
+
+  const badge = document.getElementById('careerBadge');
+  const menuEl = document.getElementById('menu');
+  function renderBadge() {
+    if (!badge) return;
+    const onMenu = menuEl && !menuEl.classList.contains('hidden');
+    badge.style.display = onMenu ? 'block' : 'none';
+    const best = career.bestSec != null ? career.bestSec + ' sn' : '-';
+    badge.textContent =
+      'KARIYER | Gece: ' + career.nightsDone +
+      ' | Kabus: ' + career.nightmares +
+      ' | Yakalanma: ' + career.catches +
+      ' | En Hizli: ' + best;
+  }
+
+  const hd = document.getElementById('homeDream');
+  const hdTitle = document.getElementById('hdTitle');
+  const hdText = document.getElementById('hdText');
+  const hdSleep = document.getElementById('hdSleep');
+  const hdMenu = document.getElementById('hdMenu');
+  const winScreen = document.getElementById('win');
+  const loseScreen = document.getElementById('lose');
+  const winTimeEl = document.getElementById('winTime');
+
+  function parseWinSeconds() {
+    const txt = (winTimeEl && winTimeEl.textContent) || '';
+    const m = txt.match(/(\d+)\s*dk\s*(\d+)\s*sn/);
+    if (!m) return null;
+    return Number(m[1]) * 60 + Number(m[2]);
+  }
+
+  function openHomeReturn() {
+    if (winScreen) winScreen.classList.add('hidden');
+    hdTitle.textContent = 'EVE DONUS';
+    hdText.textContent = 'Hastaneden sag ciktin ama kapinin altindan golge suzuluyor. Yataga yatarsan kabus goreceksin.';
+    hdSleep.disabled = false;
+    hdSleep.textContent = 'YATAGA UZAN (KABUS)';
+    hd.classList.add('show');
+  }
+
+  function playDreamAudio() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const now = ctx.currentTime;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(760, now);
+      osc.frequency.exponentialRampToValueAtTime(190, now + 1.6);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.22, now + 0.08);
+      gain.gain.exponentialRampToValueAtTime(0.0001, now + 2.4);
+      osc.connect(gain).connect(ctx.destination);
+      osc.start(now); osc.stop(now + 2.5);
+    } catch (e) {}
+  }
+
+  hdSleep.addEventListener('click', () => {
+    hdSleep.disabled = true;
+    hdTitle.textContent = 'KABUS: 03:17';
+    hdText.textContent = 'Yatagin ucunda nefes aliyor... Gozlerini acamiyorsun.';
+    hd.classList.add('dreamShake');
+    const flash = document.getElementById('flash');
+    if (flash) flash.style.opacity = '0.75';
+    playDreamAudio();
+    career.nightmares += 1;
+    saveCareer();
+
+    setTimeout(() => {
+      hd.classList.remove('dreamShake');
+      if (flash) flash.style.opacity = '0';
+      hdTitle.textContent = 'SABAH OLDU (06:00)';
+      hdText.textContent = 'Kabus bitti. Kariyer kaydina eklendi; istersen yeni vardiyaya gec.';
+      hdSleep.textContent = 'YENIDEN UYU (KABUS)';
+      hdSleep.disabled = false;
+    }, 3200);
+  });
+
+  hdMenu.addEventListener('click', () => {
+    hd.classList.remove('show');
+    const toMenuBtn = winScreen && winScreen.querySelector('.toMenu');
+    if (toMenuBtn) toMenuBtn.click();
+    renderBadge();
+  });
+
+  // Win / Lose ekranlarini izleyip kariyere yaz ve Eve Donus butonu ekle
+  let countedWin = false;
+  let countedLose = false;
+  const obs = new MutationObserver(() => {
+    const winOpen = winScreen && !winScreen.classList.contains('hidden');
+    const loseOpen = loseScreen && !loseScreen.classList.contains('hidden');
+
+    if (winOpen && !countedWin) {
+      countedWin = true; countedLose = false;
+      career.nightsDone += 1;
+      const sec = parseWinSeconds();
+      if (sec != null && (career.bestSec == null || sec < career.bestSec)) career.bestSec = sec;
+      saveCareer();
+
+      if (winScreen.querySelector('.panel') && !document.getElementById('goHomeBtn')) {
+        const btn = document.createElement('button');
+        btn.id = 'goHomeBtn';
+        btn.textContent = 'EVE DON (KABUS MODU)';
+        btn.addEventListener('click', openHomeReturn);
+        const restartBtn = winScreen.querySelector('.restart');
+        if (restartBtn) restartBtn.before(btn);
+        else winScreen.querySelector('.panel').appendChild(btn);
+      }
+    } else if (!winOpen) {
+      countedWin = false;
+    }
+
+    if (loseOpen && !countedLose) {
+      countedLose = true; countedWin = false;
+      career.catches += 1;
+      saveCareer();
+    } else if (!loseOpen) {
+      countedLose = false;
+    }
+
+    renderBadge();
+  });
+
+  ['menu', 'win', 'lose'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) obs.observe(el, { attributes: true, attributeFilter: ['class'] });
+  });
+
+  // Ana menuye hizli Eve Donus / Kabus butonu
+  if (menuEl && menuEl.querySelector('.panel') && !document.getElementById('menuHomeBtn')) {
+    const btn = document.createElement('button');
+    btn.id = 'menuHomeBtn';
+    btn.textContent = 'EVE DON / KABUS';
+    btn.addEventListener('click', openHomeReturn);
+    const helpBtn = document.getElementById('helpBtn');
+    if (helpBtn) helpBtn.before(btn);
+    else menuEl.querySelector('.panel').appendChild(btn);
+  }
+
+  renderBadge();
+})();
+</script>
