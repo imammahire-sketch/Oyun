@@ -126,7 +126,7 @@ const $ = id => document.getElementById(id);
 let THREE;
 try {
   THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
-} catch (err) {
+} catch (err) {ş
   $('startBtn').textContent = 'YÜKLENEMEDİ';
   $('shortHelp').textContent = '3D kütüphanesi yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.';
   throw err;
@@ -1479,15 +1479,64 @@ updateMonster = function (dt) {
 
 /* Diğer oyuncuların modelleri */
 function makeAvatar(name) {
-  const g = group(), color = new THREE.Color().setHSL(Math.random(), 0.45, 0.38);
-  const body = group(0, 0, 0, g), coat = std({ color });
-  mesh(new THREE.CapsuleGeometry(0.24, 0.75, 4, 8), coat, 0, 0.85, 0, body);
-  mesh(new THREE.SphereGeometry(0.18, 10, 8), M.cloth, 0, 1.55, 0, body);
-  const lamp = box(0.08, 0.08, 0.2, new THREE.MeshBasicMaterial({ color:0xfff0bb }), 0.22, 1.05, -0.27, body, false);
-  const tag = canvasTex(256, 64, c => { c.fillStyle='#000a'; c.fillRect(0,0,256,64); c.fillStyle='#fff'; c.font='bold 32px monospace'; c.textAlign='center'; c.fillText(name, 128, 43); });
-  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map:tag }));
-  s.scale.set(0.8, 0.2, 1); s.position.y = 2; g.add(s);
-  return { g, body, lamp };
+  /* KARA */
+function createKaraMesh() {
+  const g = new THREE.Group();
+  const mat = c => new THREE.MeshStandardMaterial({ color: c, roughness: 0.8 });
+  const skin = mat(0xc98e62), black = mat(0x151518), hair = mat(0x0b0b0c);
+  const red = mat(0xd01822), white = mat(0xeeeeee);
+  const add = (geo, m, x, y, z) => {
+    const o = new THREE.Mesh(geo, m);
+    o.position.set(x, y, z);
+    g.add(o);
+    return o;
+  };
+  const kutu = (w, h, d, m, x, y, z) => add(new THREE.BoxGeometry(w, h, d), m, x, y, z);
+  for (const s of [-1, 1]) {
+    kutu(0.16, 0.62, 0.17, black, s * 0.12, 0.47, 0);
+    kutu(0.06, 0.16, 0.13, black, s * 0.22, 0.5, 0);
+    kutu(0.17, 0.05, 0.3, white, s * 0.12, 0.025, 0.04);
+    kutu(0.16, 0.12, 0.2, red, s * 0.12, 0.11, 0);
+    kutu(0.16, 0.07, 0.09, black, s * 0.12, 0.085, 0.14);
+    kutu(0.12, 0.6, 0.14, black, s * 0.33, 1.08, 0);
+    kutu(0.09, 0.11, 0.09, skin, s * 0.33, 0.73, 0);
+    kutu(0.1, 0.035, 0.03, hair, s * 0.07, 1.69, 0.15);
+    kutu(0.05, 0.025, 0.02, white, s * 0.07, 1.64, 0.145);
+    kutu(0.02, 0.022, 0.02, hair, s * 0.07, 1.64, 0.156);
+  }
+  kutu(0.52, 0.64, 0.3, black, 0, 1.08, 0);
+  kutu(0.4, 0.22, 0.14, black, 0, 1.33, -0.18);
+  kutu(0.28, 0.36, 0.28, skin, 0, 1.6, 0);
+  kutu(0.065, 0.14, 0.11, skin, 0, 1.58, 0.18);
+  kutu(0.1, 0.02, 0.02, red, 0, 1.48, 0.145);
+  kutu(0.018, 0.018, 0.012, hair, 0.08, 1.56, 0.145);
+  const curl = new THREE.DodecahedronGeometry(0.048);
+  for (let x = -2; x <= 2; x++)
+    for (let z = -2; z <= 2; z++)
+      add(curl, hair, x * 0.058, 1.81 + ((x + z) % 2 ? 0.015 : 0), z * 0.058);
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = 128;
+  const c = cv.getContext('2d');
+  c.strokeStyle = '#e51e2b';
+  c.lineWidth = 10;
+  c.beginPath();
+  c.moveTo(20, 100); c.lineTo(20, 35); c.lineTo(45, 65); c.lineTo(64, 20);
+  c.lineTo(83, 65); c.lineTo(108, 35); c.lineTo(108, 100); c.closePath();
+  c.stroke();
+  const logo = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv), transparent: true });
+  const plane = new THREE.PlaneGeometry(0.24, 0.24);
+  add(plane, logo, 0, 1.13, 0.152);
+  add(plane, logo, 0, 1.08, -0.153).rotation.y = Math.PI;
+  g.rotation.y = Math.PI;
+  return g;
+}
+const eskiAvatar = makeAvatar;
+makeAvatar = function (isim) {
+  const a = eskiAvatar(isim);
+  for (const o of [...a.body.children]) if (o !== a.lamp) a.body.remove(o);
+  a.body.add(createKaraMesh());
+  return a;
+};;
 }
 function syncAvatars(list) {
   const seen = new Set();
