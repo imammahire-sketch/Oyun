@@ -136,6 +136,57 @@ try {
 const canvas = $('game');
 let isTouch = matchMedia('(pointer: coarse)').matches;
 const C = 2.4, W = 49, H = 21, WALL_H = 3.2;
+  /* ===== ASAMA 1: ZORLUK + GRAFIK + FPS ===== */
+setTimeout(() => {
+  let ayar = { zor: 1, grafik: 1, fps: 60 };
+  try { Object.assign(ayar, JSON.parse(localStorage.getItem('svAyar') || '{}')); } catch (e) {}
+
+  const kutu = (id, secenekler) => `<select id="${id}" style="display:block;width:min(280px,100%);margin:8px auto;padding:11px;background:#111;color:#eee;font:14px monospace;border-radius:8px">${secenekler.map(([v, y]) => `<option value="${v}">${y}</option>`).join('')}</select>`;
+  $('startBtn').insertAdjacentHTML('beforebegin',
+    kutu('zorSec', [[0, 'ZORLUK: KOLAY'], [1, 'ZORLUK: NORMAL'], [2, 'ZORLUK: KÂBUS']]) +
+    kutu('grafikSec', [[0, 'GRAFİK: DÜŞÜK'], [1, 'GRAFİK: ORTA'], [2, 'GRAFİK: YÜKSEK'], [3, 'GRAFİK: ULTRA']]) +
+    kutu('fpsSec', [[30, 'FPS: 30'], [60, 'FPS: 60'], [90, 'FPS: 90']]));
+
+  function grafik() {
+    const g = ayar.grafik;
+    pixelRatio = Math.min(devicePixelRatio || 1, [0.75, 1, 1.35, 2][g]);
+    flashlight.castShadow = g > 0;
+    flashlight.shadow.mapSize.setScalar([512, 512, 1024, 2048][g]);
+    if (flashlight.shadow.map) { flashlight.shadow.map.dispose(); flashlight.shadow.map = null; }
+    if ($('grain')) $('grain').style.display = g ? '' : 'none';
+    frames = 1000;
+    resize();
+  }
+  for (const [id, ad] of [['zorSec', 'zor'], ['grafikSec', 'grafik'], ['fpsSec', 'fps']]) {
+    $(id).value = ayar[ad];
+    $(id).onchange = () => {
+      ayar[ad] = Number($(id).value);
+      try { localStorage.setItem('svAyar', JSON.stringify(ayar)); } catch (e) {}
+      grafik();
+    };
+  }
+  grafik();
+
+  const oCanavar = updateMonster;
+  updateMonster = function (dt) {
+    const hiz = net.on && !net.host ? 1 : [0.75, 1, 1.2][ayar.zor];
+    oCanavar(dt * hiz);
+  };
+  const oOyuncu = updatePlayer;
+  updatePlayer = function (dt) {
+    const once = player.battery;
+    oOyuncu(dt);
+    if (player.battery < once) player.battery = Math.max(0, once - (once - player.battery) * [0.5, 1, 1.4][ayar.zor]);
+  };
+
+  const oKare = frame;
+  let sira = 0;
+  frame = function (now) {
+    if (now < sira - 2) { requestAnimationFrame(frame); return; }
+    sira = Math.max(sira + 1000 / ayar.fps, now);
+    oKare(now);
+  };
+}, 0);
   /* ===== KARAKTER + ANA MENU ===== */
 setTimeout(() => {
   const KARAKTER = [
