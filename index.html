@@ -135,7 +135,137 @@ try {
 /* ---------- GENEL ---------- */
 const canvas = $('game');
 let isTouch = matchMedia('(pointer: coarse)').matches;
-const C = 2.4, W = 49, H = 21, WALL_H = 3.2;
+const C = 2.4, W = 49, H = 35, WALL_H = 3.2;
+  /* ===== KAT -3 ===== */
+setTimeout(() => {
+  if (H < 35) return toast('138. satırda H = 35 yapmalısın!', 10);
+  carve(1,28,23,29);
+  carve(1,24,7,26); carve(4,27,4,27);
+  carve(9,24,15,26); carve(12,27,12,27);
+  carve(17,24,23,26); carve(20,27,20,27);
+  carve(9,31,15,33); carve(12,30,12,30);
+
+  scene.remove(scene.children.find(o => o.isInstancedMesh));
+  const hucre = [];
+  for (let z = 0; z < H; z++) for (let x = 0; x < W; x++) {
+    if (grid[z][x]) continue;
+    let yakin = false;
+    for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) if (!solid(x + dx, z + dz)) yakin = true;
+    if (yakin) hucre.push([x, z]);
+  }
+  const duvar = new THREE.InstancedMesh(new THREE.BoxGeometry(C, WALL_H, C), M.wall, hucre.length);
+  const m4 = new THREE.Matrix4();
+  hucre.forEach((c, i) => duvar.setMatrixAt(i, m4.makeTranslation(wc(c[0]), WALL_H / 2, wc(c[1]))));
+  duvar.frustumCulled = false; duvar.castShadow = duvar.receiveShadow = true;
+  scene.add(duvar);
+
+  for (const [x, z] of [[4,25],[12,25],[20,25],[5,28],[12,28],[19,28],[12,32]]) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0x333333 });
+    box(0.8, 0.04, 0.16, mat, wc(x), WALL_H - 0.08, wc(z), scene, false);
+    lamps.push({ x: wc(x), z: wc(z), type: x === 12 ? 1 : 0, mat, level: 0, phase: rand(0, 100) });
+  }
+
+  const RENK = [['KIRMIZI', 0xff2222], ['YEŞİL', 0x22ff55], ['MAVİ', 0x3388ff]];
+  let sira, adim, ilk, ikinci, acik, bitti, kod, dosyaMasa, sesZaman = 15;
+  const ekle = (yer, y, yazi, is) => interactables.push({ x: yer.x, z: yer.z, y, range: 2,
+    text: () => yazi, use: () => { if (!player.down) is(); } });
+
+  const asansor = (cx, cz, yon, tabela, yazi, hx, hz, yaw) => {
+    const p = place(cx, cz, yon, 1.6, 0.12, g => {
+      box(1.6, 2.4, 0.1, M.metal, 0, 1.2, 0, g);
+      box(0.03, 2.3, 0.02, M.dark, 0, 1.2, 0.06, g, false);
+      const s = signMesh(tabela, 1.6, 0.36); s.position.set(0, 2.65, 0.08); g.add(s);
+    }, 0, false);
+    ekle(p, 1.2, yazi, () => {
+      if (monster.state === 'chase') return toast('Asansör çalışmıyor! Önce ondan kurtul.');
+      player.x = wc(hx); player.z = wc(hz); player.yaw = yaw; player.pitch = 0;
+      sfx.generator && sfx.door(1);
+      toast(hz > 20 ? 'KAT -3. Burası haritalarda yok...' : 'Kat -2', 4);
+    });
+  };
+  asansor(4, 10, 'S', 'ASANSÖR · KAT -3', 'Asansörle Kat -3\'e in', 2, 28, -Math.PI / 2);
+  asansor(1, 28, 'W', 'ASANSÖR · YUKARI', 'Asansörle yukarı çık', 4, 10, 0);
+
+  wallSign(4,28,'N','LABORATUVAR');
+  wallSign(12,28,'N','AMELİYATHANE');
+  wallSign(20,28,'N','GÜVENLİK');
+  wallSign(12,29,'S','HASTA 317');
+
+  /* güvenlik odası */
+  const gm = table(20,24,'N');
+  ekle(gm, 0.9, 'Gizli belgeyi oku', () => toast('DENEY NOTU: Düğme sırası ' + sira.map(i => RENK[i][0]).join(' → '), 7));
+  const gd = cabinet(23,25,'E');
+  ekle(gd, 1.2, 'Personel dosyasını oku', () => toast('"Gece görevlisi 317 numaralı hastayı Kat -3\'e kendi indirdi. İmza: SEN."', 7));
+  for (const x of [18, 22]) place(x,24,'N',1,0.1, g => {
+    box(1, 0.6, 0.08, M.dark, 0, 1.7, 0, g);
+    box(0.85, 0.45, 0.02, new THREE.MeshBasicMaterial({ color: 0x1d5c45 }), 0, 1.7, 0.05, g, false);
+  }, 0, false);
+
+  /* laboratuvar */
+  [2, 4, 6].forEach((x, i) => {
+    const p = place(x,24,'N',0.6,0.5, g => {
+      box(0.6, 1, 0.5, M.metal, 0, 0.5, 0, g);
+      box(0.25, 0.12, 0.25, new THREE.MeshBasicMaterial({ color: RENK[i][1] }), 0, 1.07, 0, g, false);
+    });
+    ekle(p, 1.05, RENK[i][0] + ' düğmeye bas', () => {
+      if (ilk) return toast('Kodun ilk yarısı: ' + kod.slice(0, 2));
+      sfx.click();
+      if (sira[adim] !== i) { adim = 0; sfx.bang(); return toast('Yanlış sıra! Güvenlikteki notu oku.'); }
+      adim++;
+      if (adim < 3) return toast(adim + '/3 doğru');
+      ilk = true; sfx.pickup(); toast('Ekran açıldı. Kodun ilk yarısı: ' + kod.slice(0, 2), 6);
+    });
+  });
+  shelf(1,26,'W'); table(7,26,'E');
+
+  /* ameliyathane */
+  gurney(12,24,'N');
+  [[9,24,'W'],[15,24,'E'],[9,26,'W'],[15,26,'E']].forEach(([x, z, yon], i) => {
+    ekle(table(x, z, yon), 0.9, 'Masayı ara', () => {
+      if (i !== dosyaMasa) { sfx.click(); return toast('Paslı aletlerden başka bir şey yok.'); }
+      ikinci = true; sfx.pickup(); toast('Ameliyat raporu! Kodun ikinci yarısı: ' + kod.slice(2), 6);
+    });
+  });
+
+  /* 317 kapısı */
+  const kapi = box(C, WALL_H, 0.2, M.locker, wc(12), WALL_H / 2, wc(30));
+  colliders.push({ minX: wc(12) - C / 2, maxX: wc(12) + C / 2, minZ: wc(30) - 0.12, maxZ: wc(30) + 0.12, active: () => !acik });
+  ekle({ x: wc(12), z: wc(30) - 0.35 }, 1.3, '317 kapısının kilidi', () => {
+    if (acik) return;
+    if (!ilk || !ikinci) { sfx.click(); return toast('4 haneli kod lazım. Laboratuvar ve ameliyathaneye bak.'); }
+    acik = true; kapi.visible = false; sfx.door(1); sfx.stinger(); toast('Kod: ' + kod + '. Kapı açıldı...', 4);
+  });
+
+  /* 317'nin odası */
+  bed(12,33,'S'); wallSign(10,33,'S','317 UYANDI'); wallSign(14,33,'S','ADIMI UNUTMA');
+  ekle(table(9,32,'W'), 0.9, '317\'nin günlüğünü oku', () => {
+    if (!acik) return;
+    toast('"41. gece. Adım Elif. Beni unutan gece görevlisi, kapıdan çıkarsan adımı herkese söyle."', 9);
+    if (!bitti) { bitti = true; player.battery = 100; player.stamina = 100; sfx.whisper(); }
+  });
+
+  const sifirla = () => {
+    sira = [0, 1, 2].sort(() => Math.random() - 0.5);
+    kod = String(1000 + Math.floor(Math.random() * 9000));
+    dosyaMasa = Math.floor(Math.random() * 4);
+    adim = 0; ilk = ikinci = acik = bitti = false; kapi.visible = true;
+  };
+  sifirla();
+  const eskiSifirla = reset;
+  reset = function (...a) { eskiSifirla(...a); sifirla(); };
+
+  const eskiOyuncu = updatePlayer;
+  updatePlayer = function (dt) {
+    eskiOyuncu(dt);
+    const serbest = !net.on && localStorage.getItem('svSerbest') === '1';
+    body.visible = !serbest;
+    if (serbest) monster.x = -999;
+    if (player.z > 23 * C && (sesZaman -= dt) <= 0) {
+      sesZaman = rand(15, 30); sfx.whisper();
+      if (Math.random() < 0.4) toast('Boş odadan bir ses geldi...', 2);
+    }
+  };
+}, 50);
   /* ===== PAKET 2: SESLER + DOLAP + SERBEST MOD + KACIS SAHNESI ===== */
 setTimeout(() => {
   const dene = (ad, f) => { try { f(); } catch (e) { console.warn(ad, e); toast('HATA ' + ad + ': ' + e.message); } };
