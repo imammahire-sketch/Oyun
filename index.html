@@ -1530,13 +1530,35 @@ function createKaraMesh() {
   g.rotation.y = Math.PI;
   return g;
 }
-const eskiAvatar = makeAvatar;
+/*const eskiAvatar = makeAvatar;
 makeAvatar = function (isim) {
   const a = eskiAvatar(isim);
   for (const o of [...a.body.children]) if (o !== a.lamp) a.body.remove(o);
   a.body.add(createKaraMesh());
   return a;
-};;
+};*/  const g = new THREE.Group();
+  scene.add(g);
+  const body = new THREE.Group();
+  g.add(body);
+  body.add(createKaraMesh());
+  const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.14), new THREE.MeshBasicMaterial({ color: 0xfff2c0 }));
+  lamp.position.set(0.33, 0.74, -0.14);
+  body.add(lamp);
+  const etiket = document.createElement('canvas');
+  etiket.width = 256;
+  etiket.height = 64;
+  const ctx = etiket.getContext('2d');
+  ctx.fillStyle = 'rgba(0,0,0,0.6)';
+  ctx.fillRect(0, 0, 256, 64);
+  ctx.fillStyle = '#ffffff';
+  ctx.font = 'bold 30px monospace';
+  ctx.textAlign = 'center';
+  ctx.fillText(name, 128, 43);
+  const yazi = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(etiket) }));
+  yazi.scale.set(0.8, 0.2, 1);
+  yazi.position.y = 2.15;
+  g.add(yazi);
+  return { g, body, lamp };
 }
 function syncAvatars(list) {
   const seen = new Set();
