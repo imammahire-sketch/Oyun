@@ -136,6 +136,179 @@ try {
 const canvas = $('game');
 let isTouch = matchMedia('(pointer: coarse)').matches;
 const C = 2.4, W = 49, H = 21, WALL_H = 3.2;
+  /* ===== PAKET 2: SESLER + DOLAP + SERBEST MOD + KACIS SAHNESI ===== */
+setTimeout(() => {
+  const dene = (ad, f) => { try { f(); } catch (e) { console.warn(ad, e); toast('HATA ' + ad + ': ' + e.message); } };
+  let serbest = localStorage.getItem('svSerbest') === '1';
+  let ac;
+  const sesAc = () => { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); return ac; };
+  addEventListener('pointerdown', sesAc);
+
+  const cizirti = (sure) => {
+    const a = sesAc(), b = a.createBuffer(1, a.sampleRate * sure, a.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (Math.random() > 0.3 ? 0.12 : 0.02);
+    const s = a.createBufferSource(); s.buffer = b; s.connect(a.destination); s.start();
+  };
+  const hirilti = () => {
+    const a = sesAc(), o = a.createOscillator(), g = a.createGain(), f = a.createBiquadFilter(), t = a.currentTime;
+    o.type = 'sawtooth'; o.frequency.setValueAtTime(75, t); o.frequency.exponentialRampToValueAtTime(35, t + 1.4);
+    f.type = 'lowpass'; f.frequency.value = 320;
+    g.gain.setValueAtTime(0.001, t); g.gain.exponentialRampToValueAtTime(0.35, t + 0.3); g.gain.exponentialRampToValueAtTime(0.001, t + 1.5);
+    o.connect(f); f.connect(g); g.connect(a.destination); o.start(t); o.stop(t + 1.6);
+  };
+
+  dene('MOD', () => {
+    $('startBtn').insertAdjacentHTML('beforebegin', `<select id="modSec" style="display:block;width:min(280px,100%);margin:8px auto;padding:11px;background:#111;color:#eee;font:14px monospace;border-radius:8px"><option value="0">MOD: KORKU (CANAVARLI)</option><option value="1">MOD: SERBEST (CANAVARSIZ)</option></select>`);
+    $('modSec').value = serbest ? '1' : '0';
+    $('modSec').onchange = () => { serbest = $('modSec').value === '1'; localStorage.setItem('svSerbest', serbest ? '1' : '0'); };
+    const eskiYakala = caught;
+    caught = function (...x) { if (serbest && !net.on) return; return eskiYakala(...x); };
+  });
+
+  const canavarYeri = () => {
+    const m = monster.mesh || monster.g || monster.group || monster.model;
+    return { m, p: (m && m.position) || monster.pos || monster };
+  };
+  dene('CANAVAR', () => {
+    const eski = updateMonster;
+    updateMonster = function (dt) {
+      const { m } = canavarYeri();
+      if (serbest && !net.on) { if (m) m.visible = false; return; }
+      if (m) m.visible = true;
+      return eski(dt);
+    };
+  });
+
+  dene('OLAYLAR', () => {
+    const anonslar = ['Dikkat. Üç yüz on yedi numaralı hasta odasında değil.', 'Gece vardiyası personeli, lütfen arkanıza bakmayın.', 'Burası güvenlik. Orada kimse var mı?', 'Saat üçü on yedi geçiyor. Kapılar kilitlendi.'];
+    const yazilar = ['317', '317 UYANDI', 'KAÇAMAZSIN', 'O SENİ DUYUYOR'];
+    const sec = (l) => l[Math.floor(Math.random() * l.length)];
+    function anons() {
+      const s = sec(anonslar); cizirti(1.2); toast('📻 ' + s);
+      if (window.speechSynthesis) { const u = new SpeechSynthesisUtterance(s); u.lang = 'tr-TR'; u.pitch = 0.5; u.rate = 0.85; speechSynthesis.speak(u); }
+    }
+    function duvarYazisi() {
+      const r = new THREE.Raycaster(), y = new THREE.Vector3();
+      camera.getWorldDirection(y); y.y = 0; y.normalize();
+      r.set(camera.position, y); r.camera = camera;
+      const h = r.intersectObjects(scene.children, true).find(v => v.object.isMesh && v.face && v.distance > 2 && v.distance < 10);
+      if (!h) return;
+      const n = h.face.normal.clone().transformDirection(h.object.matrixWorld);
+      if (Math.abs(n.y) > 0.3) return;
+      const c = document.createElement('canvas'); c.width = 512; c.height = 160;
+      const k = c.getContext('2d'); k.fillStyle = '#a00'; k.font = 'bold 70px serif'; k.textAlign = 'center'; k.fillText(sec(yazilar), 256, 105);
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.5), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true }));
+      p.position.copy(h.point).addScaledVector(n, 0.03); p.lookAt(p.position.clone().add(n));
+      scene.add(p); setTimeout(() => scene.remove(p), 25000);
+    }
+    document.body.insertAdjacentHTML('beforeend', '<button id="nefes" style="display:none;position:fixed;left:50%;top:60%;transform:translate(-50%,-50%);z-index:9999;padding:22px 28px;background:#700;color:#fff;border:2px solid #fff;border-radius:40px;font:bold 17px monospace;user-select:none;touch-action:none">NEFESİNİ TUT (BASILI TUT)</button>');
+    const b = $('nefes');
+    let basili = false, kontrol = 0, tutma = 0, bekle = 0, olay = 30, onceki = '';
+    b.onpointerdown = () => basili = true;
+    b.onpointerup = b.onpointercancel = b.onpointerleave = () => basili = false;
+    addEventListener('keydown', e => { if (e.code === 'KeyN') basili = true; });
+    addEventListener('keyup', e => { if (e.code === 'KeyN') basili = false; });
+    const eski = updatePlayer;
+    updatePlayer = function (dt) {
+      eski(dt);
+      olay -= dt; bekle -= dt;
+      if (olay <= 0) { olay = 35 + Math.random() * 40; Math.random() < 0.5 ? anons() : duvarYazisi(); }
+      const { p } = canavarYeri();
+      const uzak = Math.hypot(p.x - camera.position.x, p.z - camera.position.z);
+      const tehlike = !serbest && monster.state === 'chase';
+      if (tehlike && onceki !== 'chase') hirilti();
+      onceki = monster.state;
+      camera.rotation.z = tehlike ? (Math.random() - 0.5) * 0.02 : 0;
+      if (!serbest && !net.on && player.hidden && uzak < 3 && kontrol <= 0 && bekle <= 0) {
+        kontrol = 4; tutma = 0; basili = false; b.style.display = 'block'; hirilti();
+        toast('Dolabın önünde bir şey var...');
+      }
+      if (kontrol > 0) {
+        kontrol -= dt; if (basili) tutma += dt;
+        if (!player.hidden) { kontrol = 0; b.style.display = 'none'; bekle = 10; }
+        else if (kontrol <= 0) {
+          b.style.display = 'none'; bekle = 25;
+          if (tutma < 2) caught(); else toast('Gitti...');
+        }
+      }
+    };
+    const eskiSifirla = reset;
+    reset = function (...x) { kontrol = 0; bekle = 0; b.style.display = 'none'; return eskiSifirla(...x); };
+  });
+
+  dene('GORSEL', () => {
+    if (scene.fog && scene.fog.density) scene.fog.density *= 1.15;
+    else if (!scene.fog) scene.fog = new THREE.FogExp2(0x05070a, 0.055);
+    if (M.floor) { M.floor.roughness = 0.22; M.floor.metalness = 0.25; M.floor.needsUpdate = true; }
+  });
+
+  function kacisSahnesi() {
+    if ($('sahne')) return;
+    const c = document.createElement('canvas'); c.id = 'sahne';
+    c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:10000;background:#000';
+    c.width = innerWidth; c.height = innerHeight; document.body.appendChild(c);
+    const k = c.getContext('2d'), W2 = c.width, H2 = c.height, bas = performance.now();
+    c.onclick = () => { if (performance.now() - bas > 2000) c.remove(); };
+    cizirti(0.6);
+    const kutu = (renk, x, y, w, h) => { k.fillStyle = renk; k.fillRect(x, y, w, h); };
+    const adam = (x, y, s, t) => {
+      k.strokeStyle = '#000'; k.lineWidth = s * 0.13; k.lineCap = 'round';
+      const a = Math.sin(t * 11) * s * 0.3;
+      k.beginPath(); k.moveTo(x, y - s * 0.75); k.lineTo(x, y - s * 0.35);
+      k.lineTo(x + a, y); k.moveTo(x, y - s * 0.35); k.lineTo(x - a, y);
+      k.moveTo(x - a, y - s * 0.45); k.lineTo(x, y - s * 0.68); k.lineTo(x + a, y - s * 0.45); k.stroke();
+      k.fillStyle = '#000'; k.beginPath(); k.arc(x, y - s * 0.9, s * 0.15, 0, 7); k.fill();
+    };
+    const yazi = (s, y, boy) => { k.fillStyle = '#fff'; k.font = `bold ${boy}px monospace`; k.textAlign = 'center'; k.fillText(s, W2 / 2, y, W2 * 0.92); };
+    (function ciz() {
+      if (!c.isConnected) return;
+      const t = (performance.now() - bas) / 1000;
+      kutu('#000', 0, 0, W2, H2);
+      if (t < 4) {
+        const a = Math.min(1, t / 2.5), w = W2 * 0.5, h = H2 * 0.55, x = W2 / 2 - w / 2, y = H2 * 0.2;
+        kutu('#ffe9b0', x, y, w, h);
+        kutu('#2a1c14', x, y, w / 2 * (1 - a), h); kutu('#2a1c14', x + w - w / 2 * (1 - a), y, w / 2 * (1 - a), h);
+        adam(W2 / 2, H2 * 0.86 - t * H2 * 0.035, H2 * (0.25 - t * 0.025), t);
+        yazi('KAPI AÇILDI...', H2 * 0.12, 22);
+      } else {
+        const u = t - 4, g = k.createLinearGradient(0, 0, 0, H2 * 0.7), a = Math.min(1, u / 6);
+        g.addColorStop(0, `rgb(${20 + a * 60},${25 + a * 70},${60 + a * 90})`); g.addColorStop(1, `rgb(${60 + a * 195},${40 + a * 120},${60 + a * 30})`);
+        k.fillStyle = g; k.fillRect(0, 0, W2, H2);
+        k.fillStyle = '#ffd36b'; k.beginPath(); k.arc(W2 * 0.75, H2 * (0.75 - a * 0.25), W2 * 0.09, 0, 7); k.fill();
+        const s = Math.max(0.55, 1 - u * 0.06), bw = W2 * 0.7 * s, bh = H2 * 0.3 * s, bx = W2 * 0.08, by = H2 * 0.7 - bh;
+        kutu('#0b0c10', bx, by, bw, bh);
+        for (let i = 0; i < 5; i++) for (let j = 0; j < 3; j++) kutu('#232833', bx + bw * (0.07 + i * 0.19), by + bh * (0.12 + j * 0.28), bw * 0.1, bh * 0.15);
+        if (u > 5) {
+          const x = bx + bw * 0.45, y = by + bh * 0.12;
+          kutu('#c9b27a', x, y, bw * 0.1, bh * 0.15); kutu('#000', x + bw * 0.035, y + bh * 0.03, bw * 0.03, bh * 0.12);
+          kutu('#f00', x + bw * 0.04, y + bh * 0.05, 3, 3); kutu('#f00', x + bw * 0.055, y + bh * 0.05, 3, 3);
+        }
+        kutu('#08090a', 0, H2 * 0.7, W2, H2 * 0.3);
+        adam(Math.min(W2 * 0.8, W2 * 0.3 + u * W2 * 0.09), H2 * 0.8, H2 * 0.11, u < 5.5 ? u : 0);
+        if (u > 2) yazi('KURTULDUN!', H2 * 0.14, 34);
+        if (u > 6) yazi('...ama 317 hâlâ seni izliyor.', H2 * 0.22, 17);
+        if (u > 8) yazi('Devam etmek için dokun', H2 * 0.93, 14);
+      }
+      requestAnimationFrame(ciz);
+    })();
+  }
+
+  dene('SAHNE', () => {
+    $('startBtn').insertAdjacentHTML('afterend', '<button id="sahneDene" style="display:block;margin:8px auto;padding:9px;background:#222;color:#fff;border-radius:8px">🎬 Kaçış sahnesini izle</button>');
+    $('sahneDene').onclick = kacisSahnesi;
+    let oyunDurumu = null, sonDurum = game.state;
+    const eskiOyuncu = updatePlayer;
+    updatePlayer = function (dt) { oyunDurumu = game.state; eskiOyuncu(dt); };
+    setInterval(() => {
+      if (game.state === sonDurum) return;
+      const onceki = sonDurum; sonDurum = game.state;
+      if (onceki !== oyunDurumu) return;
+      setTimeout(() => {
+        if (/win|won|escape|victory|kazan/i.test(game.state) || /KAÇTIN|KURTULDUN|KAÇMAYI BAŞARDIN/.test(document.body.innerText)) kacisSahnesi();
+      }, 300);
+    }, 200);
+  });
+}, 0);
   /* ===== ASAMA 1: ZORLUK + GRAFIK + FPS ===== */
 setTimeout(() => {
   let ayar = { zor: 1, grafik: 1, fps: 60 };
