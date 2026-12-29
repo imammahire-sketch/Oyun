@@ -126,7 +126,7 @@ const $ = id => document.getElementById(id);
 let THREE;
 try {
   THREE = await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
-} catch (err) {ş
+} catch (err) {
   $('startBtn').textContent = 'YÜKLENEMEDİ';
   $('shortHelp').textContent = '3D kütüphanesi yüklenemedi. İnternet bağlantını kontrol edip sayfayı yenile.';
   throw err;
@@ -229,6 +229,98 @@ setTimeout(() => {
     if (m.t === 'map') { boy = m.boy; return; }
     oncekiVeri(m);
   };
+}, 0);
+  /* ===== KORKU PAKETI 1 ===== */
+setTimeout(() => {
+  /* duvar yazıları */
+  [[2,9,'N','UYUMA'], [7,9,'N','ARKANA BAKMA'], [22,9,'N','SESSİZ OL'], [2,10,'S','O HÂLÂ BURADA'], [23,10,'S','317'], [6,12,'W','KAÇ']]
+    .forEach(([x, z, yon, yazi]) => wallSign(x, z, yon, yazi));
+
+  /* şifreli kasa */
+  const sifre = String(1000 + Math.floor(Math.random() * 9000));
+  let biliyor = false, acildi = false;
+  wallSign(8, 7, 'W', 'KASA: ' + sifre);
+  interactables.push({ x: wc(8) - C / 2 + 0.15, z: wc(7), y: 1.6, range: 2, text: () => 'Şifreyi oku',
+    use: () => { biliyor = true; toast('Şifre aklında: ' + sifre); } });
+  const kasa = place(1, 16, 'W', 0.8, 0.6, g => {
+    box(0.8, 0.9, 0.6, M.dark, 0, 0.45, 0, g);
+    box(0.18, 0.18, 0.04, M.gold, 0, 0.55, 0.32, g, false);
+  });
+  interactables.push({ x: kasa.x, z: kasa.z, y: 0.6, range: 1.8, enabled: () => !acildi, text: () => 'Şifreli kasa',
+    use: () => {
+      if (!biliyor) return toast('Şifre lazım. Odalardan birinde yazıyor.');
+      acildi = true; player.battery = 100; sfx.pickup(); toast('Kasa açıldı! Pil tamamen doldu.');
+    } });
+
+  /* ayna */
+  const aynaX = wc(6) + C / 2 - 0.02, aynaZ = wc(12);
+  const ayna = mesh(new THREE.PlaneGeometry(1, 1.7), std({ color: 0x8899aa, metalness: 0.8, roughness: 0.15 }), aynaX, 1.45, aynaZ, scene, false);
+  ayna.rotation.y = -Math.PI / 2;
+  const golge = canvasTex(128, 256, c => {
+    c.fillStyle = 'rgba(0,0,0,.92)';
+    c.beginPath(); c.arc(64, 70, 30, 0, 7); c.fill();
+    c.fillRect(30, 100, 68, 156);
+    c.fillStyle = '#ff2a15'; c.fillRect(50, 64, 8, 6); c.fillRect(72, 64, 8, 6);
+  });
+  const siluet = mesh(new THREE.PlaneGeometry(0.9, 1.6), new THREE.MeshBasicMaterial({ map: golge, transparent: true }), aynaX - 0.01, 1.45, aynaZ, scene, false);
+  siluet.rotation.y = -Math.PI / 2;
+  siluet.visible = false;
+
+  /* güvenlik kameraları */
+  const kameralar = [[2, 9], [12, 9], [22, 10]].map(([x, z]) => {
+    const g = group(wc(x), 2.85, wc(z));
+    box(0.18, 0.16, 0.32, M.dark, 0, 0, 0, g, false);
+    const isik = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+    box(0.04, 0.04, 0.02, isik, 0.05, 0.04, 0.17, g, false);
+    return { g, isik };
+  });
+
+  /* hareket sensörü */
+  const sx = wc(18), sz = wc(12);
+  const sensorIsik = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+  box(0.15, 0.05, 0.15, sensorIsik, sx, 0.03, sz, scene, false);
+
+  let onceki = 0, adim = 0, kapi = 0, kesinti = 0, aynaBekle = 0, aynaSure = 0, sensorBekle = 0;
+  (function dongu() {
+    requestAnimationFrame(dongu);
+    if (game.state !== 'playing') return;
+    const t = game.time;
+    if (t < onceki || onceki === 0) {
+      adim = t + 25; kapi = t + 35; kesinti = t + 70; aynaBekle = 0; aynaSure = 0; sensorBekle = 0;
+      biliyor = acildi = false; siluet.visible = false;
+    }
+    onceki = t;
+
+    if (t > adim) {
+      adim = t + rand(20, 40);
+      [0, 0.45, 0.9, 1.35].forEach(s => later(s, () => sfx.step(0.6)));
+    }
+    if (t > kapi) {
+      kapi = t + rand(25, 50);
+      if (!net.on || net.host) {
+        const d = doors.find(d => d.open && Math.hypot(d.x - player.x, d.z - player.z) < 12 &&
+          !overlaps(d, player.x, player.z, 0.5) && !overlaps(d, monster.x, monster.z, 0.7));
+        if (d) { d.open = false; sfx.bang(); toast('Bir kapı çarptı…', 2); }
+      }
+    }
+    if (t > kesinti) {
+      kesinti = t + rand(60, 110);
+      game.blackout = 3; sfx.bang(); toast('Elektrik kesildi…', 2);
+    }
+    if (aynaSure > 0 && t > aynaSure) { siluet.visible = false; aynaSure = 0; }
+    if (t > aynaBekle && Math.hypot(player.x - aynaX, player.z - aynaZ) < 3) {
+      aynaBekle = t + 30; aynaSure = t + 1.2; siluet.visible = true; sfx.whisper();
+    }
+    kameralar.forEach(k => {
+      k.g.lookAt(player.x, 1.5, player.z);
+      k.isik.color.set(Math.sin(t * 5) > 0 ? 0xff0000 : 0x220000);
+    });
+    sensorIsik.color.set(t > sensorBekle ? 0xff0000 : 0x220000);
+    if (t > sensorBekle && !player.crouch && !player.hidden && Math.hypot(player.x - sx, player.z - sz) < 1.2) {
+      sensorBekle = t + 20; sfx.stinger(); toast('Sensör öttü! Eğilerek geç.', 3);
+      hearNoise(sx, sz, 999);
+    }
+  })();
 }, 0);
 const wc = i => (i + 0.5) * C;
 const cellOf = v => Math.floor(v / C);
