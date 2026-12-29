@@ -136,6 +136,109 @@ try {
 const canvas = $('game');
 let isTouch = matchMedia('(pointer: coarse)').matches;
 const C = 2.4, W = 49, H = 21, WALL_H = 3.2;
+  /* ===== KARAKTER + ANA MENU ===== */
+setTimeout(() => {
+  const KARAKTER = [
+    { ad: 'KARA', soz: 'Kural benim', ust: '#151518', alt: '#151518', sac: '#0b0b0c' },
+    { ad: 'ATEŞ', soz: 'Geri adım yok', ust: '#b3231c', alt: '#1c1c20', sac: '#4a2412', sapka: true },
+    { ad: 'BUZ', soz: 'Sakin kal', ust: '#2468b8', alt: '#5a5f66', sac: '#d9b35c' },
+    { ad: 'GÖLGE', soz: 'Beni göremezsin', ust: '#5b2a86', alt: '#111114', sac: '#d8d8e0' },
+    { ad: 'DOKTOR', soz: 'Nabzını tut', ust: '#e8e8e2', alt: '#2f5f6b', sac: '#2b1a10' }
+  ];
+  let kar = 0, cins = 0;
+  try { const s = JSON.parse(localStorage.getItem('svKarakter')); kar = s[0] || 0; cins = s[1] || 0; } catch (e) {}
+
+  document.head.insertAdjacentHTML('beforeend', `<style>
+  #menu{background:radial-gradient(ellipse at 50% 0%,rgba(120,10,10,.55),rgba(5,5,8,.97) 65%)}
+  #menu h1{font-size:clamp(52px,17vw,96px);animation:titre 3s infinite}
+  #menu h2{letter-spacing:8px}
+  @keyframes titre{0%,100%{opacity:1}92%{opacity:1}94%{opacity:.3}96%{opacity:1}98%{opacity:.5}}
+  #menu .screen button,#menu .panel>button{border-radius:12px;background:linear-gradient(#3a1414,#180808)}
+  #menu #startBtn{background:linear-gradient(#c22a22,#6d100d);font-size:18px;padding:17px;box-shadow:0 0 22px rgba(200,30,20,.55)}
+  #kart{margin:12px auto;width:min(320px,100%);border:1px solid #84322c;border-radius:16px;background:rgba(0,0,0,.6);padding:10px}
+  #kart canvas{display:block;margin:auto}
+  #menu #kart button{display:inline-block;width:auto;margin:4px;padding:10px 16px;border-radius:10px;background:#1c1212}
+  #menu #kart button.sec{background:#a3241d;border-color:#ff8a80}
+  #karAd{font:bold 20px monospace;letter-spacing:3px}
+  </style>`);
+
+  $('startBtn').insertAdjacentHTML('beforebegin', `<div id="kart">
+    <canvas id="onizle" width="120" height="170"></canvas>
+    <button id="onceki">◀</button><span id="karAd"></span><button id="sonraki">▶</button>
+    <p id="karSoz"></p>
+    <button id="erkek">ERKEK</button><button id="kiz">KIZ</button>
+  </div>`);
+
+  function ciz() {
+    const k = KARAKTER[kar], c = $('onizle').getContext('2d');
+    const r = (renk, x, y, w, h) => { c.fillStyle = renk; c.fillRect(x, y, w, h); };
+    c.clearRect(0, 0, 120, 170);
+    if (cins) r(k.sac, 36, 20, 48, 55);
+    r(k.alt, 42, 108, 16, 48); r(k.alt, 62, 108, 16, 48);
+    r('#d01822', 38, 152, 20, 10); r('#d01822', 62, 152, 20, 10);
+    r('#eee', 38, 162, 20, 4); r('#eee', 62, 162, 20, 4);
+    r(k.ust, cins ? 40 : 36, 60, cins ? 40 : 48, 52);
+    r(k.ust, 24, 62, 12, 46); r(k.ust, 84, 62, 12, 46);
+    r('#c98e62', 24, 108, 12, 10); r('#c98e62', 84, 108, 12, 10);
+    r('#c98e62', 44, 26, 32, 34);
+    r(k.sac, 42, 16, 36, 14);
+    if (k.sapka) { r('#111', 40, 14, 40, 12); r('#111', 40, 24, 50, 5); }
+    r('#000', 50, 38, 6, 4); r('#000', 64, 38, 6, 4); r('#a31', 54, 51, 12, 3);
+    if (!kar) { r('#e51e2b', 50, 86, 20, 6); r('#e51e2b', 50, 76, 4, 10); r('#e51e2b', 58, 72, 4, 14); r('#e51e2b', 66, 76, 4, 10); }
+    $('karAd').textContent = k.ad;
+    $('karSoz').textContent = k.soz;
+    $('erkek').classList.toggle('sec', !cins);
+    $('kiz').classList.toggle('sec', !!cins);
+  }
+  function sec(k, c) {
+    kar = (k + KARAKTER.length) % KARAKTER.length; cins = c;
+    try { localStorage.setItem('svKarakter', JSON.stringify([kar, cins])); } catch (e) {}
+    ciz();
+  }
+  $('onceki').onclick = () => sec(kar - 1, cins);
+  $('sonraki').onclick = () => sec(kar + 1, cins);
+  $('erkek').onclick = () => sec(kar, 0);
+  $('kiz').onclick = () => sec(kar, 1);
+  ciz();
+
+  const oAc = openRoom;
+  openRoom = function (kur) {
+    const p = oAc(kur);
+    if (net.name) net.name = net.name.split('~')[0].slice(0, 9) + '~' + kar + cins;
+    return p;
+  };
+  const oListe = roster;
+  roster = names => oListe(names.map(n => n.split('~')[0]));
+
+  const oAvatar = makeAvatar;
+  makeAvatar = function (isim) {
+    const [ad, kod = '00'] = String(isim).split('~');
+    const k = Number(kod[0]) || 0, kiz = kod[1] === '1', K = KARAKTER[k] || KARAKTER[0];
+    const a = oAvatar(ad), model = a.body.children[0];
+    model.traverse(o => {
+      if (!o.isMesh) return;
+      if (o.material.map) { o.visible = k === 0; return; }
+      if (!k) return;
+      const h = o.material.color.getHex(), y = o.position.y;
+      let renk = null;
+      if (h === 0x151518 && y > 0.8) renk = K.ust;
+      else if (h === 0x151518 && y > 0.2) renk = K.alt;
+      else if (h === 0x0b0b0c && y > 1.78) renk = K.sac;
+      if (renk) { o.material = o.material.clone(); o.material.color.set(renk); }
+    });
+    const ekle = (w, h, d, renk, x, y, z) => {
+      const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: renk }));
+      o.position.set(x, y, z); model.add(o);
+    };
+    if (kiz) {
+      ekle(0.34, 0.5, 0.1, K.sac, 0, 1.55, -0.22);
+      for (const s of [-1, 1]) ekle(0.06, 0.38, 0.2, K.sac, s * 0.17, 1.6, -0.04);
+      model.scale.x = 0.88;
+    }
+    if (K.sapka) { ekle(0.34, 0.1, 0.34, '#111111', 0, 1.86, 0); ekle(0.26, 0.03, 0.16, '#111111', 0, 1.82, 0.22); }
+    return a;
+  };
+}, 0);
   /* ===== HARITA BOYUTU ===== */
 setTimeout(() => {
   let secim = 0, boy = 1;
