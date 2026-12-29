@@ -136,6 +136,84 @@ try {
 const canvas = $('game');
 let isTouch = matchMedia('(pointer: coarse)').matches;
 const C = 2.4, W = 49, H = 35, WALL_H = 3.2;
+  /* ===== JUMPSCARE + NEFES ===== */
+setTimeout(() => {
+  const c = document.createElement('canvas');
+  c.width = 600; c.height = 800;
+  const k = c.getContext('2d');
+  const oval = (renk, x, y, rx, ry) => { k.fillStyle = renk; k.beginPath(); k.ellipse(x, y, rx, ry, 0, 0, 7); k.fill(); };
+  oval('#050505', 300, 390, 270, 370);
+  oval('#d9d6cc', 300, 400, 185, 270);
+  for (const x of [225, 375]) {
+    oval('#1a0505', x, 330, 58, 48); oval('#000', x, 330, 44, 38); oval('#ff2a15', x, 332, 7, 7);
+    k.strokeStyle = '#300'; k.lineWidth = 6; k.beginPath(); k.moveTo(x, 370); k.lineTo(x - 8, 500); k.stroke();
+  }
+  oval('#200000', 300, 555, 80, 110); oval('#000', 300, 565, 55, 85);
+  k.fillStyle = '#ddd';
+  for (let i = -3; i <= 3; i++) k.fillRect(300 + i * 18 - 6, 460 + Math.abs(i) * 7, 11, 24);
+  k.strokeStyle = '#050505';
+  for (let i = 0; i < 60; i++) {
+    const x = 100 + Math.random() * 400;
+    k.lineWidth = 2 + Math.random() * 7;
+    k.beginPath(); k.moveTo(300, 110); k.quadraticCurveTo(x, 150, x < 300 ? x - 60 : x + 60, 300 + Math.random() * 450); k.stroke();
+  }
+  c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;object-fit:cover;background:#000;z-index:9998;display:none;pointer-events:none';
+  document.body.appendChild(c);
+
+  function ciglik() {
+    initAudio();
+    if (!audio.ctx) return;
+    const a = audio.ctx, t = a.currentTime, g = a.createGain(), sik = a.createDynamicsCompressor();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.exponentialRampToValueAtTime(0.9, t + 0.04);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 1.3);
+    g.connect(sik); sik.connect(audio.master);
+    for (const f of [880, 935, 1320]) {
+      const o = a.createOscillator(), titre = a.createOscillator(), miktar = a.createGain();
+      o.type = 'sawtooth';
+      o.frequency.setValueAtTime(f, t);
+      o.frequency.linearRampToValueAtTime(f * 1.5, t + 0.25);
+      o.frequency.linearRampToValueAtTime(f * 0.8, t + 1.3);
+      titre.frequency.value = 17; miktar.gain.value = 60;
+      titre.connect(miktar); miktar.connect(o.frequency);
+      o.connect(g); o.start(t); titre.start(t); o.stop(t + 1.35); titre.stop(t + 1.35);
+    }
+    noise(2500, 1.1, 0.8, 'bandpass');
+  }
+  function korkut() {
+    c.style.display = 'block';
+    ciglik();
+    if (navigator.vibrate) navigator.vibrate(500);
+    let n = 0;
+    const s = setInterval(() => {
+      c.style.transform = `translate(${rand(-15, 15)}px,${rand(-15, 15)}px) scale(${1.05 + n * 0.02})`;
+      if (++n > 22) { clearInterval(s); c.style.display = 'none'; }
+    }, 50);
+  }
+
+  let sure = rand(25, 40);
+  const eskiSifirla = reset;
+  reset = function (...a) { sure = rand(25, 40); return eskiSifirla(...a); };
+
+  const eskiOyuncu = updatePlayer;
+  updatePlayer = function (dt) {
+    const once = player.stamina;
+    eskiOyuncu(dt);
+    const fark = player.stamina - once;
+    player.stamina = clamp(once + fark * (fark < 0 ? 0.55 : 1.5), 0, 100);
+    $('stamBar').style.width = player.stamina + '%';
+
+    const serbest = !net.on && localStorage.getItem('svSerbest') === '1';
+    if (serbest || player.down || player.hidden || monster.state === 'chase') return;
+    if ((sure -= dt) <= 0) { sure = rand(90, 150); korkut(); }
+  };
+
+  const eskiCanavar = updateMonster;
+  updateMonster = function (dt) {
+    const yavas = monster.state === 'chase' && !(net.on && !net.host);
+    return eskiCanavar(yavas ? dt * 0.9 : dt);
+  };
+}, 100);
   /* ===== KAT -3 ===== */
 setTimeout(() => {
   if (H < 35) return toast('138. satırda H = 35 yapmalısın!', 10);
