@@ -136,21 +136,6 @@ try {
 const canvas = $('game');
 let isTouch = matchMedia('(pointer: coarse)').matches;
 const C = 2.4, W = 49, H = 35, WALL_H = 3.2;
-  /* ===== DOSYA TESTI ===== */
-;(async () => {
-  const d = document.createElement('div');
-  d.style.cssText = 'position:fixed;left:8px;right:8px;top:8px;z-index:99999;background:#ff0;color:#000;padding:10px;font:16px monospace';
-  d.onclick = () => d.remove();
-  document.body.appendChild(d);
-  try {
-    const r = await fetch('robot-yuruyen.glb', { cache: 'no-store' });
-    if (!r.ok) throw new Error('dosya bulunamadı ' + r.status);
-    const b = await r.arrayBuffer();
-    const n = new DataView(b).getUint32(12, true);
-    const j = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 20, n)));
-    d.textContent = 'GOVDE: ' + (j.meshes || []).length + ' | KEMIK: ' + (j.skins || []).length + ' | ANIMASYON: ' + (j.animations || []).length + ' | EK: ' + (j.extensionsRequired || []).join(',');
-  } catch (e) { d.textContent = 'TEST HATA: ' + e.message; }
-})();
   /* ===== ROBOT YURUME ===== */
 setTimeout(async () => {
   try {
@@ -169,7 +154,8 @@ setTimeout(async () => {
     const yardim = await al('examples/jsm/utils/BufferGeometryUtils.js', [ana]);
     const yukleyici = await al('examples/jsm/loaders/GLTFLoader.js', [ana, ['../utils/BufferGeometryUtils.js', yardim]]);
     const { GLTFLoader } = await import(yukleyici);
-    const gltf = await new GLTFLoader().loadAsync('robot-yuruyen.glb');
+        const { MeshoptDecoder } = await import(uc + 'examples/jsm/libs/meshopt_decoder.module.js');
+    const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('robot-yuruyen.glb');
     const model = gltf.scene;
 
     let parca = 0;
