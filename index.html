@@ -136,6 +136,79 @@ try {
 const canvas = $('game');
 let isTouch = matchMedia('(pointer: coarse)').matches;
 const C = 2.4, W = 49, H = 35, WALL_H = 3.2;
+  /* ===== ROBOT + TABLET HARITA ===== */
+setTimeout(() => {
+  try {
+    const rx = wc(4) + 0.4, rz = wc(16);
+    const robot = group(rx, 0, rz);
+    robot.rotation.y = -Math.PI / 2;
+    const gecici = group(0, 0, 0, robot);
+    box(0.5, 0.6, 0.35, M.metal, 0, 0.8, 0, gecici);
+    box(0.34, 0.28, 0.3, M.metal, 0, 1.3, 0, gecici);
+    box(0.24, 0.06, 0.02, new THREE.MeshBasicMaterial({ color: 0x33ddff }), 0, 1.32, 0.16, gecici, false);
+    for (const s of [-1, 1]) box(0.14, 0.5, 0.16, M.dark, s * 0.14, 0.25, 0, gecici);
+    box(0.4, 0.28, 0.03, new THREE.MeshBasicMaterial({ color: 0x1d7c8c }), 0, 0.92, 0.3, gecici, false);
+    const isik = new THREE.PointLight(0x66ccff, 2, 3.5, 1.5);
+    isik.position.set(0, 1.5, 0.7); robot.add(isik);
+    colliders.push({ minX: rx - 0.3, maxX: rx + 0.3, minZ: rz - 0.3, maxZ: rz + 0.3 });
+
+    const c = document.createElement('canvas');
+    c.style.cssText = 'position:fixed;inset:0;width:100%;height:100%;z-index:9000;display:none;touch-action:none';
+    document.body.appendChild(c);
+    let zaman = 0;
+    const kapat = () => { c.style.display = 'none'; clearInterval(zaman); };
+    c.onclick = kapat;
+    function ciz() {
+      if (game.state !== 'playing') return kapat();
+      c.width = innerWidth; c.height = innerHeight;
+      const k = c.getContext('2d');
+      const sutun = grid[9][24] ? (grid[9][36] ? 49 : 36) : 25;
+      const s = Math.min(c.width * 0.96 / sutun, c.height * 0.75 / 21);
+      const ox = (c.width - sutun * s) / 2, oy = (c.height - 21 * s) / 2;
+      k.fillStyle = 'rgba(0,15,20,.95)'; k.fillRect(0, 0, c.width, c.height);
+      k.fillStyle = '#1f6f7a';
+      for (let z = 0; z < 21; z++) for (let x = 0; x < sutun; x++) if (grid[z][x]) k.fillRect(ox + x * s, oy + z * s, s + 0.5, s + 0.5);
+      k.textAlign = 'center'; k.fillStyle = '#fff'; k.font = `bold ${Math.max(8, s * 0.75)}px monospace`;
+      [['DEPO', 3, 3], ['101', 10, 5], ['102', 15, 5], ['JENERATÖR', 22, 4], ['NÖBET', 3, 15.5], ['103', 22, 14], ['104', 22, 18.5], ['ÇIKIŞ', 12.5, 19], ['ASANSÖR', 4.5, 10.3]]
+        .forEach(([y, x, z]) => k.fillText(y, ox + x * s, oy + z * s));
+      k.fillText('HARİTA · kapatmak için dokun', c.width / 2, Math.max(20, oy - 14));
+      if (player.z < 21 * C) {
+        k.save();
+        k.translate(ox + player.x / C * s, oy + player.z / C * s);
+        k.rotate(-player.yaw);
+        k.fillStyle = '#ffdd33'; k.beginPath(); k.moveTo(0, -s); k.lineTo(s * 0.6, s * 0.6); k.lineTo(-s * 0.6, s * 0.6); k.fill();
+        k.restore();
+      }
+    }
+    interactables.push({ x: rx, z: rz, y: 1, range: 2, text: () => 'Robotun tabletine bak',
+      use: () => {
+        if (player.down) return;
+        releaseInput(); sfx.click();
+        c.style.display = 'block'; ciz();
+        clearInterval(zaman); zaman = setInterval(ciz, 200);
+      } });
+
+    (async () => {
+      if (!(await fetch('robot.glb', { method: 'HEAD' })).ok) return;
+      const uc = 'https://cdn.jsdelivr.net/npm/three@0.160.0/';
+      const al = async (yol, degis) => {
+        let s = await (await fetch(uc + yol)).text();
+        for (const [eski, yeni] of degis) s = s.split(eski).join(yeni);
+        return URL.createObjectURL(new Blob([s], { type: 'text/javascript' }));
+      };
+      const ana = ["from 'three'", `from '${uc}build/three.module.js'`];
+      const yardim = await al('examples/jsm/utils/BufferGeometryUtils.js', [ana]);
+      const yukleyici = await al('examples/jsm/loaders/GLTFLoader.js', [ana, ['../utils/BufferGeometryUtils.js', yardim]]);
+      const { GLTFLoader } = await import(yukleyici);
+      const model = (await new GLTFLoader().loadAsync('robot.glb')).scene;
+      const kutu = new THREE.Box3().setFromObject(model);
+      const oran = 1.5 / (kutu.max.y - kutu.min.y), orta = kutu.getCenter(new THREE.Vector3());
+      model.scale.multiplyScalar(oran);
+      model.position.set(model.position.x * oran - orta.x * oran, model.position.y * oran - kutu.min.y * oran, model.position.z * oran - orta.z * oran);
+      robot.remove(gecici); robot.add(model);
+    })().catch(e => toast('HATA MODEL: ' + e.message, 10));
+  } catch (e) { toast('HATA ROBOT: ' + e.message, 10); }
+}, 250);
   /* ===== GERCEK AYNA ===== */
 setTimeout(() => {
   try {
