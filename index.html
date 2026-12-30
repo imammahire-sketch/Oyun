@@ -215,9 +215,69 @@ setTimeout(() => {
       const dt = 0.033; t += dt;
       bilgi.innerHTML = 'ENVANTER<br>🔋 ' + pil + '<br>🗺️ Tablet<br>' + (bozuk ? '🔴' : '🟢') + ' Robot';
       if ((balonSure -= dt) <= 0) balon.style.display = 'none';
+            const tehlike = monster.state === 'chase' || Math.hypot(monster.x - player.x, monster.z - player.z) < 9;
+      if (tehlike) {
+        if (!saklandi) { soyle('O geliyor! Ben kaçtım!'); saklandi = true; }
+        robot.visible = false; tablet.x = -999; return;
+      }
+      if (saklandi) {
+        saklandi = false; iz = [];
+        let x = player.x + Math.sin(player.yaw) * 1.3, z = player.z + Math.cos(player.yaw) * 1.3;
+        if (!grid[Math.floor(z / C)]?.[Math.floor(x / C)]) { x = player.x; z = player.z; }
+        robot.position.set(x, 0, z); soyle('Gitti mi? Geri geldim.');
+      }
+      robot.visible = true;
 
-      const tehlike = monster.state === 'chase' || Math.hypot(monster.x 
-  /* ===== ROBOT + TABLET HARITA ===== */
+      const son = iz[iz.length - 1];
+      if (!son || Math.hypot(son.x - player.x, son.z - player.z) > 0.4) iz.push({ x: player.x, z: player.z });
+      const p = robot.position;
+      let uzak = Math.hypot(player.x - p.x, player.z - p.z);
+
+      if (bozuk) {
+        robot.rotation.z = Math.sin(t * 30) * 0.05;
+      } else {
+        robot.rotation.z = 0;
+        if (uzak > 10 || iz.length > 30) {
+          const n = iz[Math.max(0, iz.length - 5)];
+          p.x = n.x; p.z = n.z; iz = [];
+        } else if (uzak > 1.7 && iz.length) {
+          const h = iz[0], dx = h.x - p.x, dz = h.z - p.z, d = Math.hypot(dx, dz);
+          if (d < 0.25) iz.shift();
+          else { const a = Math.min(d, 5 * dt); p.x += dx / d * a; p.z += dz / d * a; robot.rotation.y = Math.atan2(dx, dz); }
+        } else {
+          iz = [];
+          robot.rotation.y = Math.atan2(player.x - p.x, player.z - p.z);
+        }
+        if ((bozSayac -= dt) <= 0) { bozuk = true; boya(true); soyle('Bzzt! Sistem hatası... pilim bitiyor!'); }
+        else if ((lafSayac -= dt) <= 0) { soyle(sec(laflar)); lafSayac = 20 + Math.random() * 15; }
+      }
+      tablet.x = p.x; tablet.z = p.z;
+    }, 33);
+
+    const koy = (geo, renk, x, y, z, ebeveyn = scene) => {
+      const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: renk, roughness: 0.6 }));
+      m.position.set(x, y, z); ebeveyn.add(m); return m;
+    };
+    for (const [cx, yan] of [[3, -1], [7, 1], [11, -1], [14, 1], [18, -1], [21, 1]]) {
+      const x = wc(cx), z = yan < 0 ? wc(9) - 0.8 : wc(10) + 0.8;
+      koy(new THREE.CircleGeometry(0.5, 9), 0x3a0303, x + 0.6, 0.015, z - yan * 0.5).rotation.x = -Math.PI / 2;
+      const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+      if (yan < 0) {
+        koy(new THREE.CylinderGeometry(0.02, 0.02, 1.7, 6), 0x999999, 0, 0.85, 0, g);
+        koy(new THREE.BoxGeometry(0.16, 0.26, 0.06), 0x771111, 0.1, 1.55, 0, g);
+        koy(new THREE.BoxGeometry(0.4, 0.04, 0.4), 0x555555, 0, 0.03, 0, g);
+      } else {
+        koy(new THREE.BoxGeometry(0.5, 0.08, 0.5), 0x222222, 0, 0.5, 0, g);
+        koy(new THREE.BoxGeometry(0.5, 0.55, 0.08), 0x222222, 0, 0.8, 0.24, g);
+        for (const s of [-1, 1]) koy(new THREE.TorusGeometry(0.28, 0.03, 6, 16), 0x888888, s * 0.3, 0.31, 0.05, g).rotation.y = Math.PI / 2;
+        g.rotation.y = cx * 0.7;
+      }
+    }
+  } catch (e) { toast('HATA ARKADAŞ: ' + e.message, 10); }
+}, 300);
+
+      
+
 setTimeout(() => {
   try {
     const rx = wc(4) + 0.4, rz = wc(16);
