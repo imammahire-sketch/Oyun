@@ -136,6 +136,60 @@ try {
 const canvas = $('game');
 let isTouch = matchMedia('(pointer: coarse)').matches;
 const C = 2.4, W = 49, H = 35, WALL_H = 3.2;
+  /* ===== GERCEK AYNA ===== */
+setTimeout(() => {
+  try {
+    const mx = wc(6) + C / 2 - 0.025, mz = wc(12), en = 1.4, y0 = 0.1, y1 = 2.3;
+    const rt = new THREE.WebGLRenderTarget(384, 600, { type: THREE.HalfFloatType });
+    rt.texture.repeat.x = -1; rt.texture.offset.x = 1;
+    const cam = new THREE.PerspectiveCamera();
+    const ayna = mesh(new THREE.PlaneGeometry(en, y1 - y0), new THREE.MeshBasicMaterial({ map: rt.texture, color: 0xcfd8dc }), mx, (y0 + y1) / 2, mz, scene, false);
+    ayna.rotation.y = -Math.PI / 2;
+    for (const s of [-1, 1]) {
+      box(0.06, y1 - y0 + 0.12, 0.07, M.dark, mx, (y0 + y1) / 2, mz + s * (en / 2 + 0.03), scene, false);
+      box(0.06, 0.07, en, M.dark, mx, s > 0 ? y1 + 0.03 : y0 - 0.03, mz, scene, false);
+    }
+    const isik = new THREE.PointLight(0xffe8c0, 0, 4, 1.5);
+    isik.position.set(mx - 0.4, 2.3, mz); scene.add(isik);
+
+    let ben = null, kod = '';
+    function karakterim() {
+      let k = '00';
+      try { const s = JSON.parse(localStorage.getItem('svKarakter')); if (s) k = '' + s[0] + s[1]; } catch (e) {}
+      if (ben && k === kod) return ben;
+      if (ben) scene.remove(ben.g);
+      kod = k; ben = makeAvatar(' ~' + k);
+      ben.g.children.forEach(o => { if (o.isSprite) o.visible = false; });
+      ben.g.visible = false;
+      return ben;
+    }
+
+    const ciz = renderer.render.bind(renderer);
+    renderer.render = function (s, c) {
+      const d = mx - camera.position.x;
+      if (c === camera && game.state !== 'menu' && !player.hidden && d > 0.1 && d < 8 && Math.abs(camera.position.z - mz) < 6) {
+        const a = karakterim(), cz = camera.position.z, ey = camera.position.y;
+        a.g.visible = true;
+        a.g.position.set(player.x, 0, player.z);
+        a.body.rotation.y = player.yaw;
+        a.body.scale.y = player.crouch ? 0.7 : 1;
+        a.lamp.visible = flashlightOn();
+        cam.position.set(mx + d, ey, cz);
+        cam.lookAt(mx + d - 1, ey, cz);
+        const yakin = d + 0.06, o = yakin / d;
+        cam.projectionMatrix.makePerspective((cz - mz - en / 2) * o, (cz - mz + en / 2) * o, (y1 - ey) * o, (y0 - ey) * o, yakin, 40);
+        cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
+        ayna.visible = false; isik.intensity = 2.5;
+        renderer.setRenderTarget(rt);
+        ciz(s, cam);
+        renderer.setRenderTarget(null);
+        ayna.visible = true; isik.intensity = 0;
+        a.g.visible = false;
+      }
+      ciz(s, c);
+    };
+  } catch (e) { toast('HATA AYNA: ' + e.message, 10); }
+}, 200);
   /* ===== YENI CANAVAR: HASTA 317 ===== */
 setTimeout(() => {
   try {
