@@ -136,6 +136,56 @@ try {
 const canvas = $('game');
 let isTouch = matchMedia('(pointer: coarse)').matches;
 const C = 2.4, W = 49, H = 35, WALL_H = 3.2;
+  /* ===== ROBOT YURUME ===== */
+setTimeout(async () => {
+  try {
+    const bx = wc(4) + 0.4, bz = wc(16);
+    let robot = null;
+    scene.traverse(o => { if (!robot && o.isGroup && Math.abs(o.position.x - bx) < 0.01 && Math.abs(o.position.z - bz) < 0.01) robot = o; });
+    if (!robot) return toast('Robot bulunamadı', 8);
+
+    const uc = 'https://cdn.jsdelivr.net/npm/three@0.160.0/';
+    const al = async (yol, degis) => {
+      let s = await (await fetch(uc + yol)).text();
+      for (const [eski, yeni] of degis) s = s.split(eski).join(yeni);
+      return URL.createObjectURL(new Blob([s], { type: 'text/javascript' }));
+    };
+    const ana = ["from 'three'", `from '${uc}build/three.module.js'`];
+    const yardim = await al('examples/jsm/utils/BufferGeometryUtils.js', [ana]);
+    const yukleyici = await al('examples/jsm/loaders/GLTFLoader.js', [ana, ['../utils/BufferGeometryUtils.js', yardim]]);
+    const { GLTFLoader } = await import(yukleyici);
+    const gltf = await new GLTFLoader().loadAsync('robot-yuruyen.glb');
+    const model = gltf.scene;
+
+    let parca = 0;
+    model.traverse(o => { if (o.isMesh) { parca++; o.frustumCulled = false; } });
+    if (!parca) return toast('Dosyada robot gövdesi yok', 10);
+    if (!gltf.animations.length) return toast('Dosyada yürüme animasyonu yok', 10);
+
+    model.updateMatrixWorld(true);
+    const kutu = new THREE.Box3().setFromObject(model);
+    const oran = 1.5 / (kutu.max.y - kutu.min.y), orta = kutu.getCenter(new THREE.Vector3());
+    const kap = new THREE.Group();
+    kap.add(model);
+    kap.scale.setScalar(oran);
+    kap.position.set(-orta.x * oran, -kutu.min.y * oran, -orta.z * oran);
+    robot.add(kap);
+
+    const mixer = new THREE.AnimationMixer(model);
+    const klip = gltf.animations.find(a => /walk|yur|yür/i.test(a.name)) || gltf.animations[0];
+    mixer.clipAction(klip).play();
+
+    let ex = robot.position.x, ez = robot.position.z, once = performance.now();
+    setInterval(() => {
+      const simdi = performance.now(), dt = Math.min((simdi - once) / 1000, 0.1);
+      once = simdi;
+      for (const o of robot.children) if (o !== kap && !o.isPointLight) o.visible = false;
+      const yol = Math.hypot(robot.position.x - ex, robot.position.z - ez);
+      ex = robot.position.x; ez = robot.position.z;
+      if (yol > 0.01 && game.state === 'playing') mixer.update(dt);
+    }, 33);
+  } catch (e) { toast('HATA YURUME: ' + e.message, 10); }
+}, 400);
   /* ===== ROBOT ARKADAS + ENVANTER + DEKOR ===== */
 setTimeout(() => {
   try {
