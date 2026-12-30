@@ -136,6 +136,87 @@ try {
 const canvas = $('game');
 let isTouch = matchMedia('(pointer: coarse)').matches;
 const C = 2.4, W = 49, H = 35, WALL_H = 3.2;
+  /* ===== ROBOT ARKADAS + ENVANTER + DEKOR ===== */
+setTimeout(() => {
+  try {
+    const bx = wc(4) + 0.4, bz = wc(16);
+    let robot = null;
+    scene.traverse(o => { if (!robot && o.isGroup && Math.abs(o.position.x - bx) < 0.01 && Math.abs(o.position.z - bz) < 0.01) robot = o; });
+    const tablet = interactables.find(o => o.text && o.text() === 'Robotun tabletine bak');
+    if (!robot || !tablet) return toast('Robot bulunamadı', 8);
+    const i = colliders.findIndex(q => Math.abs(q.minX - (bx - 0.3)) < 0.01 && Math.abs(q.minZ - (bz - 0.3)) < 0.01);
+    if (i >= 0) colliders.splice(i, 1);
+    const isik = robot.children.find(o => o.isPointLight);
+
+    const sec = a => a[Math.floor(Math.random() * a.length)];
+    const balon = document.createElement('div');
+    balon.style.cssText = 'position:fixed;top:18%;left:50%;transform:translateX(-50%);max-width:70%;background:rgba(0,25,30,.85);color:#8ff;border:1px solid #3cd;border-radius:12px;padding:8px 14px;font:14px monospace;z-index:8000;display:none;pointer-events:none';
+    const panel = document.createElement('div');
+    panel.style.cssText = 'position:fixed;right:8px;top:32%;background:rgba(0,0,0,.65);color:#fff;border:1px solid #567;border-radius:10px;padding:8px;font:14px monospace;z-index:8000;display:none;text-align:center';
+    const bilgi = document.createElement('div');
+    const konus = document.createElement('button');
+    konus.textContent = '💬 Konuş';
+    konus.style.cssText = 'margin-top:6px;padding:6px;font:13px monospace';
+    panel.append(bilgi, konus);
+    document.body.append(balon, panel);
+
+    let balonSure = 0;
+    const soyle = m => { balon.textContent = '🤖 ' + m; balon.style.display = 'block'; balonSure = 4; };
+    const laflar = ['Yanındayım, merak etme.', 'Bu hastanenin temizlikçisi nerede acaba?', 'Devrelerim üşüdü.', 'Sen de o sesi duydun mu?', 'Vardiya bitince bana yağ ısmarla.', 'Korkmuyorum. Sadece titreşim modundayım.', 'Sabah olsa da gitsek.'];
+    const cevaplar = ['İyiyim, sen nasılsın?', 'En sevdiğim renk mavi. Kırmızıyı hiç sevmem.', 'Seninle gezmek güzel.', 'Fıkra mı? Robot doktora gitmiş, "Bende virüs var" demiş.', 'Ben korkak değilim, tedbirliyim.'];
+
+    let pil = 0, bozuk = false, saklandi = false, bozSayac = 60, lafSayac = 8, iz = [];
+    const boya = kirmizi => {
+      if (isik) isik.color.set(kirmizi ? 0xff2222 : 0x66ccff);
+      robot.traverse(o => {
+        const m = o.material;
+        if (!o.isMesh || !m || !m.emissive) return;
+        if (!o.userData.asil) o.userData.asil = [m, m.clone()];
+        if (kirmizi) { const k = o.userData.asil[1].clone(); k.emissive.set(0x990000); k.emissiveIntensity = 1; k.emissiveMap = null; o.material = k; }
+        else o.material = o.userData.asil[0];
+      });
+    };
+
+    const haritaAc = tablet.use;
+    tablet.text = () => !bozuk ? 'Robotun tabletine bak' : pil > 0 ? 'Robota pil ver' : 'Robot bozuldu · pil bul';
+    tablet.use = () => {
+      if (!bozuk) return haritaAc();
+      if (pil < 1) return soyle('Bzzt... pil... lazım...');
+      pil--; bozuk = false; bozSayac = 70 + Math.random() * 40; boya(false);
+      sfx.click(); soyle('Oh be! Kendime geldim, sağ ol.');
+    };
+
+    const piller = [[2, 14], [8, 9], [16, 10], [22, 9]].map(([cx, cz]) => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.24, 10), new THREE.MeshBasicMaterial({ color: 0x55ff66 }));
+      m.position.set(wc(cx), 0.15, wc(cz)); scene.add(m);
+      const o = { x: wc(cx), z: wc(cz), y: 0.3, range: 2, text: () => 'Robot pilini al',
+        use: () => { if (!m.visible) return; pil++; m.visible = false; o.x = -999; sfx.click(); } };
+      interactables.push(o);
+      return { m, o, x: wc(cx) };
+    });
+
+    const sifirla = () => {
+      pil = 0; bozuk = false; saklandi = false; bozSayac = 60; iz = []; boya(false);
+      robot.position.set(bx, 0, bz); robot.visible = true;
+      piller.forEach(p => { p.m.visible = true; p.o.x = p.x; });
+    };
+    document.querySelectorAll('#startBtn, .restart, .toMenu').forEach(b => b.addEventListener('click', sifirla));
+
+    const cevapla = () => { if (robot.visible && game.state === 'playing') soyle(bozuk ? 'Bzzzt... hata... pil...' : sec(cevaplar)); };
+    konus.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); cevapla(); });
+    konus.addEventListener('touchstart', e => e.stopPropagation());
+    addEventListener('keydown', e => { if (e.code === 'KeyT') cevapla(); });
+
+    let t = 0;
+    setInterval(() => {
+      const oyunda = game.state === 'playing';
+      panel.style.display = oyunda ? 'block' : 'none';
+      if (!oyunda) { balon.style.display = 'none'; return; }
+      const dt = 0.033; t += dt;
+      bilgi.innerHTML = 'ENVANTER<br>🔋 ' + pil + '<br>🗺️ Tablet<br>' + (bozuk ? '🔴' : '🟢') + ' Robot';
+      if ((balonSure -= dt) <= 0) balon.style.display = 'none';
+
+      const tehlike = monster.state === 'chase' || Math.hypot(monster.x 
   /* ===== ROBOT + TABLET HARITA ===== */
 setTimeout(() => {
   try {
