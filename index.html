@@ -136,6 +136,174 @@ try {
 const canvas = $('game');
 let isTouch = matchMedia('(pointer: coarse)').matches;
 const C = 2.4, W = 49, H = 35, WALL_H = 3.2;
+  /* ===== FINAL BOLUMU: INTIKAM ===== */
+setTimeout(() => {
+  let robot = null;
+  scene.traverse(o => { if (!robot && o.isGroup && Math.abs(o.position.x - (wc(4) + 0.4)) < 0.01 && Math.abs(o.position.z - wc(16)) < 0.01) robot = o; });
+  let acik = false;
+
+  function final() {
+    if (acik) return; acik = true;
+    document.exitPointerLock?.();
+    const el = (tag, css, yazi = '', ust) => { const e = document.createElement(tag); e.style.cssText = css; e.textContent = yazi; ust.appendChild(e); return e; };
+    const kok = el('div', 'position:fixed;inset:0;z-index:100000;background:#000;touch-action:none;user-select:none;font-family:monospace;color:#fff', '', document.body);
+    const R = new THREE.WebGLRenderer({ antialias: true });
+    R.setSize(innerWidth, innerHeight); kok.appendChild(R.domElement);
+    const S = new THREE.Scene(); S.background = new THREE.Color(0x050303); S.fog = new THREE.Fog(0x050303, 6, 18);
+    const K = new THREE.PerspectiveCamera(70, innerWidth / innerHeight, 0.05, 50);
+    K.rotation.order = 'YXZ'; K.position.set(0, 1.6, 4); K.rotation.x = -0.12; S.add(K);
+    S.add(new THREE.HemisphereLight(0xaabbcc, 0x221111, 1.4));
+    const fener = new THREE.PointLight(0xffeedd, 12, 14, 1.5); K.add(fener);
+    const kutu = (w, h, d, renk, x, y, z, ust = S) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshStandardMaterial({ color: renk, roughness: 0.7 })); m.position.set(x, y, z); ust.add(m); return m; };
+    kutu(14, 0.2, 14, 0x333a35, 0, -0.1, 0);
+    for (const s of [-1, 1]) { kutu(0.2, 3.5, 14, 0x3d4a44, s * 7, 1.75, 0); kutu(14, 3.5, 0.2, 0x3d4a44, 0, 1.75, s * 7); }
+    const jen = new THREE.Group(); S.add(jen); jen.visible = false;
+    kutu(1.8, 1.1, 1, 0x6b5a1e, 0, 0.55, 0, jen); kutu(0.4, 0.5, 0.4, 0x222222, 0.5, 1.35, 0, jen); kutu(0.2, 0.2, 0.05, 0xff2222, -0.5, 0.8, 0.53, jen);
+
+    const bot = new THREE.Group(); S.add(bot);
+    const asil = robot?.children.find(o => { let kemik = false; o.traverse(q => { if (q.isSkinnedMesh) kemik = true; }); return !o.isLight && !kemik; });
+    if (asil) { const k = asil.clone(true); k.visible = true; bot.add(k); }
+    else { kutu(0.5, 0.7, 0.35, 0x8899aa, 0, 0.75, 0, bot); kutu(0.35, 0.3, 0.3, 0x8899aa, 0, 1.3, 0, bot); }
+
+    const can = new THREE.Group(); S.add(can);
+    const m = body.clone(true); m.visible = true; m.position.set(0, 0, 0); m.rotation.set(0, 0, 0); m.updateMatrixWorld(true);
+    const b = new THREE.Box3().setFromObject(m); const oran = 2.1 / (b.max.y - b.min.y || 2.1);
+    m.scale.multiplyScalar(oran); m.position.y = -b.min.y * oran; can.add(m);
+    const vurus = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 2.1, 8), new THREE.MeshBasicMaterial({ visible: false }));
+    vurus.position.y = 1.05; can.add(vurus); can.position.set(0, 0, -6.5); can.visible = false;
+
+    let ses = null;
+    const cal = (f1, f2, sure, guc, tip = 'sawtooth') => {
+      try {
+        ses = ses || new AudioContext(); ses.resume();
+        const o = ses.createOscillator(), g = ses.createGain(), t = ses.currentTime;
+        o.type = tip; o.frequency.setValueAtTime(f1, t); o.frequency.exponentialRampToValueAtTime(f2, t + sure);
+        g.gain.setValueAtTime(guc, t); g.gain.exponentialRampToValueAtTime(0.001, t + sure);
+        o.connect(g).connect(ses.destination); o.start(); o.stop(t + sure);
+      } catch (e) {}
+    };
+
+    const yazi = el('div', 'position:absolute;top:12%;left:5%;right:5%;text-align:center;font-size:20px;text-shadow:0 0 6px #000;pointer-events:none', '', kok);
+    const durum = el('div', 'position:absolute;top:10px;left:10px;font-size:16px;pointer-events:none', '', kok);
+    const menu = el('div', 'position:absolute;bottom:10%;left:10%;right:10%;display:flex;flex-direction:column;gap:12px', '', kok);
+    const dugme = (ad, is) => { const d = el('button', 'padding:16px;font:bold 20px monospace;background:#300;color:#fff;border:2px solid #c22;border-radius:10px', ad, menu); d.onclick = is; return d; };
+    let mod = 'sahne', t = 0, evre = 0, son = performance.now(), sarsinti = 0, parcalar = [];
+    let can317 = 20, canim = 3, mermi = 8, dolum = 0, bekle = 0, yaw = 0, mx = 0, mz = 0, ates, tepki = 0;
+    const tus = {}, parmak = {};
+    const kapat = () => { acik = false; mod = 'bitti'; removeEventListener('keydown', bas); removeEventListener('keyup', birak); R.dispose(); R.forceContextLoss(); kok.remove(); ses?.close(); };
+
+    const silah = new THREE.Group(); K.add(silah); silah.visible = false; silah.position.set(0.22, -0.22, -0.5);
+    kutu(0.09, 0.1, 0.4, 0x222228, 0, 0, 0, silah); kutu(0.08, 0.18, 0.09, 0x3a2a1a, 0, -0.12, 0.13, silah);
+    const nisan = el('div', 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:28px;display:none;pointer-events:none', '+', kok);
+
+    function vur() {
+      if (mod !== 'dovus' || bekle > 0 || dolum > 0) return;
+      mermi--; bekle = 0.3; silah.position.z = -0.38; cal(220, 40, 0.18, 0.5, 'square');
+      can.updateMatrixWorld(true); K.updateMatrixWorld(true);
+      const isin = new THREE.Raycaster(); isin.setFromCamera(new THREE.Vector2(0, 0), K);
+      const h = isin.intersectObject(vurus)[0];
+      if (h && !(isin.intersectObject(jen, true)[0]?.distance < h.distance)) {
+        can317 -= h.point.y > 1.6 ? 2 : 1; tepki = 0.12; cal(500, 120, 0.2, 0.25);
+        yazi.textContent = h.point.y > 1.6 ? 'KAFADAN!' : '';
+      }
+      if (mermi <= 0) { dolum = 1.6; yazi.textContent = 'Şarjör değiştiriliyor...'; }
+      if (can317 <= 0) bitir(true);
+    }
+
+    function dovus() {
+      mod = 'dovus'; menu.textContent = ''; can317 = 20; canim = 3; mermi = 8; dolum = 0; yaw = 0; mx = mz = 0;
+      K.position.set(0, 1.6, 5.5); K.rotation.set(0, 0, 0); can.position.set(0, 0, -5.5); can.visible = true;
+      bot.visible = false; jen.visible = silah.visible = true; nisan.style.display = 'block';
+      yazi.textContent = 'Robotun intikamını al! Sol: yürü · Sağ: bak';
+      menu.style.cssText = 'position:absolute;bottom:40px;right:20px';
+      ates = dugme('🔫 ATEŞ', null); ates.style.width = ates.style.height = '100px'; ates.style.borderRadius = '50%';
+      ates.onpointerdown = e => { e.stopPropagation(); vur(); };
+    }
+
+    function bitir(kazandi) {
+      mod = 'son'; menu.textContent = ''; silah.visible = false; nisan.style.display = 'none';
+      menu.style.cssText = 'position:absolute;bottom:10%;left:10%;right:10%;display:flex;flex-direction:column;gap:12px';
+      yazi.textContent = kazandi ? '🏆 İNTİKAM ALINDI! Robot artık huzurlu.' : 'Hasta 317 seni yakaladı...';
+      if (kazandi) { can.rotation.x = -Math.PI / 2; can.position.y = 0.3; cal(300, 30, 1.5, 0.5); }
+      else dugme('TEKRAR DENE', () => { can.rotation.set(0, 0, 0); dovus(); });
+      dugme('ÇIK', kapat);
+    }
+
+    function bas(e) { tus[e.code] = true; if (e.code === 'Space') vur(); }
+    function birak(e) { tus[e.code] = false; }
+    addEventListener('keydown', bas); addEventListener('keyup', birak);
+    R.domElement.addEventListener('pointerdown', e => { parmak[e.pointerId] = { sol: e.clientX < innerWidth / 2, x: e.clientX, y: e.clientY }; });
+    R.domElement.addEventListener('pointermove', e => {
+      const p = parmak[e.pointerId]; if (!p || mod !== 'dovus') return;
+      if (p.sol) { mx = Math.max(-1, Math.min(1, (e.clientX - p.x) / 50)); mz = Math.max(-1, Math.min(1, (e.clientY - p.y) / 50)); }
+      else { yaw -= (e.clientX - p.x) * 0.006; K.rotation.x = Math.max(-0.6, Math.min(0.6, K.rotation.x - (e.clientY - p.y) * 0.004)); p.x = e.clientX; p.y = e.clientY; }
+    });
+    const kalk = e => { if (parmak[e.pointerId]?.sol) mx = mz = 0; delete parmak[e.pointerId]; };
+    R.domElement.addEventListener('pointerup', kalk); R.domElement.addEventListener('pointercancel', kalk);
+
+    function don(simdi) {
+      if (mod === 'bitti') return;
+      requestAnimationFrame(don);
+      const dt = Math.min((simdi - son) / 1000, 0.05); son = simdi;
+      if (mod === 'sahne') {
+        t += dt;
+        if (evre === 0) { yazi.textContent = '🤖 "Başardık... Görüşürüz kanka, iyi ki tanıştık 👋"'; bot.rotation.z = Math.sin(t * 6) * 0.08; if (t > 3.5) { evre = 1; cal(90, 45, 2, 0.6); yazi.textContent = '🤖 "Bu ses... ne?"'; } }
+        else if (evre === 1) { bot.rotation.z = 0; if (t > 5) { evre = 2; can.visible = true; cal(140, 600, 1.2, 0.5); yazi.textContent = 'HASTA 317!'; } }
+        else if (evre === 2) {
+          can.position.z += 5 * dt; can.position.y = Math.abs(Math.sin(t * 14)) * 0.1;
+          if (can.position.z >= -0.7) {
+            evre = 3; t = 0; bot.visible = false; sarsinti = 0.6; cal(900, 50, 1, 0.7); yazi.textContent = '💥 ROBOT PARÇALANDI!';
+            for (let i = 0; i < 22; i++) { const q = kutu(0.12, 0.1, 0.1, i % 4 ? 0x8899aa : 0xff3333, 0, 0.9, 0); q.hiz = new THREE.Vector3((Math.random() - 0.5) * 5, Math.random() * 4, Math.random() * 3); parcalar.push(q); }
+          }
+        } else if (evre === 3 && t > 2.5) {
+          evre = 4; yazi.textContent = 'Robot seni korudu... Ne yapacaksın?';
+          dugme('🔥 İNTİKAM AL', dovus); dugme('🚪 BIRAK GİT', kapat);
+        }
+      }
+      for (const q of parcalar) { if (q.position.y > 0.06 || q.hiz.y > 0) { q.hiz.y -= 9 * dt; q.position.addScaledVector(q.hiz, dt); q.rotation.x += dt * 6; } }
+      if (mod === 'dovus') {
+        bekle -= dt; tepki -= dt;
+        if (dolum > 0 && (dolum -= dt) <= 0) { mermi = 8; yazi.textContent = ''; }
+        silah.position.z += (-0.5 - silah.position.z) * 10 * dt;
+        const ileri = (tus.KeyS ? 1 : 0) - (tus.KeyW ? 1 : 0) + mz, yana = (tus.KeyD ? 1 : 0) - (tus.KeyA ? 1 : 0) + mx;
+        yaw += ((tus.ArrowLeft ? 1 : 0) - (tus.ArrowRight ? 1 : 0)) * 2 * dt; K.rotation.y = yaw;
+        const p = K.position, it = (o, r) => { const d = Math.hypot(o.x, o.z) || 0.01; if (d < r) { o.x *= r / d; o.z *= r / d; o.x += 0.01; } };
+        p.x += (Math.cos(yaw) * yana + Math.sin(yaw) * ileri) * 3.5 * dt;
+        p.z += (-Math.sin(yaw) * yana + Math.cos(yaw) * ileri) * 3.5 * dt;
+        p.x = Math.max(-6.5, Math.min(6.5, p.x)); p.z = Math.max(-6.5, Math.min(6.5, p.z)); it(p, 1.3);
+        const dx = p.x - can.position.x, dz = p.z - can.position.z, d = Math.hypot(dx, dz) || 0.01;
+        const hiz = tepki > 0 ? 0 : 1.6 + (20 - can317) * 0.07;
+        can.position.x += dx / d * hiz * dt; can.position.z += dz / d * hiz * dt; it(can.position, 1.4);
+        can.rotation.y = Math.atan2(dx, dz); can.position.y = Math.abs(Math.sin(simdi / 90)) * 0.08;
+        if (d < 1.2) {
+          canim--; sarsinti = 0.4; cal(700, 80, 0.6, 0.6); yazi.textContent = 'Saldırdı! Kaç!';
+          can.position.x -= dx / d * 3.5; can.position.z -= dz / d * 3.5; tepki = 1;
+          if (canim <= 0) bitir(false);
+        }
+        durum.textContent = '❤️'.repeat(Math.max(0, canim)) + '  🔫 ' + mermi + '/8  👹 ' + '█'.repeat(Math.max(0, Math.ceil(can317 / 2)));
+      }
+      sarsinti = Math.max(0, sarsinti - dt);
+      K.rotation.z = (Math.random() - 0.5) * sarsinti * 0.15;
+      R.render(S, K);
+    }
+    requestAnimationFrame(don);
+  }
+
+  const kazan = $('win');
+  let onceki = false;
+  new MutationObserver(() => {
+    const simdi = !kazan.classList.contains('hidden');
+    if (simdi && !onceki && monster.x !== -999) final();
+    onceki = simdi;
+  }).observe(kazan, { attributes: true, attributeFilter: ['class'] });
+
+  if (location.search.includes('test')) {
+    const d = document.createElement('button');
+    d.textContent = '🎬 FİNAL TEST';
+    d.style.cssText = 'position:fixed;top:8px;left:8px;z-index:99999;padding:12px;font:bold 16px monospace';
+    d.onclick = final; document.body.appendChild(d);
+  }
+}, 500);
   /* ===== ROBOT YURUME ===== */
 setTimeout(async () => {
   try {
