@@ -237,7 +237,29 @@ setTimeout(() => {
     const silah = new THREE.Group(); K.add(silah); silah.visible = false; silah.position.set(0.22, -0.22, -0.5);
     kutu(0.09, 0.1, 0.4, 0x222228, 0, 0, 0, silah); kutu(0.08, 0.18, 0.09, 0x3a2a1a, 0, -0.12, 0.13, silah);
     const nisan = el('div', 'position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:28px;display:none;pointer-events:none', '+', kok);
-
+     ;(async () => {
+  const uc = 'https://cdn.jsdelivr.net/npm/three@0.160.0/';
+  const al = async (yol, degis) => {
+    let s = await (await fetch(uc + yol)).text();
+    for (const [eski, yeni] of degis) s = s.split(eski).join(yeni);
+    return URL.createObjectURL(new Blob([s], { type: 'text/javascript' }));
+  };
+  const ana = ["from 'three'", `from '${uc}build/three.module.js'`];
+  const yardim = await al('examples/jsm/utils/BufferGeometryUtils.js', [ana]);
+  const yukleyici = await al('examples/jsm/loaders/GLTFLoader.js', [ana, ['../utils/BufferGeometryUtils.js', yardim]]);
+  const { GLTFLoader } = await import(yukleyici);
+  const { MeshoptDecoder } = await import(uc + 'examples/jsm/libs/meshopt_decoder.module.js');
+  const gltf = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync('silah.glb');
+  const model = gltf.scene;
+  model.updateMatrixWorld(true);
+  const sinir = new THREE.Box3().setFromObject(model);
+  const boy = sinir.getSize(new THREE.Vector3()), orta = sinir.getCenter(new THREE.Vector3());
+  model.position.sub(orta);
+  const tut = new THREE.Group(); tut.add(model);
+  tut.scale.setScalar(0.5 / Math.max(boy.x, boy.y, boy.z));
+  if (boy.x > boy.z) tut.rotation.y = Math.PI / 2;
+  silah.clear(); silah.add(tut);
+})().catch(() => {});
     function vur() {
       if (mod !== 'dovus' || bekle > 0 || dolum > 0) return;
       mermi--; bekle = 0.3; silah.position.z = -0.38; cal(220, 40, 0.18, 0.5, 'square');
